@@ -3,6 +3,26 @@ import { expect, test, type Page } from '@playwright/test';
 const noSideScroll = (page: Page) =>
   page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth);
 
+// Live (not undone) balls saved in IndexedDB for the match open in the page. The scorer shows a
+// ball at once and saves it a moment later, so a test must wait for this before reloading.
+const savedBalls = (page: Page) =>
+  page.evaluate(
+    (matchId) =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('CricScorerDB');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('matchEvents').objectStore('matchEvents').getAll();
+          all.onerror = () => reject(all.error);
+          all.onsuccess = () => {
+            open.result.close();
+            resolve(all.result.filter((e) => e.matchId === matchId && e.kind === 'ball' && e.deletedAt === null).length);
+          };
+        };
+      }),
+    new URL(page.url()).searchParams.get('id'),
+  );
+
 // The smallest match the old (cricscorer.v1) version could save: overs 1, two players a side, no balls.
 const legacyValue = JSON.stringify({
   m: {
@@ -36,16 +56,19 @@ test('empty home, sample match, score a four, reload keeps it (AC-1)', async ({ 
   const score = page.locator('.score');
   await expect(score).toBeVisible();
   const before = (await score.innerText()).match(/^(\d+)\//)![1];
+  const balls = await savedBalls(page);
   // After an over ends the next bowler must be chosen first.
   const bowler = page.locator('.opts button:not([disabled])').first();
   if (await bowler.isVisible().catch(() => false)) await bowler.click();
   await page.getByRole('button', { name: '4 runs' }).click();
   await expect(score).toContainText(`${+before + 4}/`);
+  await expect.poll(() => savedBalls(page)).toBe(balls + 1);
   await page.reload();
   await expect(score).toContainText(`${+before + 4}/`);
   // Undo removes it again, and that is saved too.
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(score).toContainText(`${before}/`);
+  await expect.poll(() => savedBalls(page)).toBe(balls);
   await page.reload();
   await expect(score).toContainText(`${before}/`);
   await page.goto('/');

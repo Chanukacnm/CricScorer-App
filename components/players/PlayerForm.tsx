@@ -61,9 +61,12 @@ export default function PlayerForm({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Saving now would store the old image and drop the one being processed.
+    if (imageBusy) return;
     setFields({});
     setFormError(null);
     const j = parseJersey(jersey);
@@ -176,12 +179,13 @@ export default function PlayerForm({
           {fields.jersey}
         </p>
       </div>
-      <ImagePicker label="Photo (optional)" current={player?.photoPath ?? null} choice={photo} onChange={setPhoto} />
+      <ImagePicker label="Photo (optional)" current={player?.photoPath ?? null} choice={photo} onChange={setPhoto} onBusyChange={setImageBusy} />
       <p className="err">{fields.photoPath}</p>
       <div className="row">
-        <button type="submit" className="btn pri" disabled={saving}>
+        <button type="submit" className="btn pri" disabled={saving || imageBusy}>
           {player ? 'Save player' : 'Create player'}
         </button>
+        {imageBusy && <span className="note" role="status">Processing image…</span>}
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
             Cancel

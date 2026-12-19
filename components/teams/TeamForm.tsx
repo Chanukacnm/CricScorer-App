@@ -37,9 +37,12 @@ export default function TeamForm({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Saving now would store the old image and drop the one being processed.
+    if (imageBusy) return;
     setFields({});
     setFormError(null);
     setSaving(true);
@@ -108,12 +111,13 @@ export default function TeamForm({
         <input id="team-colour" type="color" value={colour} onChange={(e) => setColour(e.target.value)} />
         <p className="err">{fields.colour}</p>
       </div>
-      <ImagePicker label="Logo (optional)" current={team?.logoPath ?? null} choice={logo} onChange={setLogo} />
+      <ImagePicker label="Logo (optional)" current={team?.logoPath ?? null} choice={logo} onChange={setLogo} onBusyChange={setImageBusy} />
       <p className="err">{fields.logoPath}</p>
       <div className="row">
-        <button type="submit" className="btn pri" disabled={saving}>
+        <button type="submit" className="btn pri" disabled={saving || imageBusy}>
           {team ? 'Save team' : 'Create team'}
         </button>
+        {imageBusy && <span className="note" role="status">Processing image…</span>}
         {onCancel && (
           <button type="button" className="btn" onClick={onCancel}>
             Cancel

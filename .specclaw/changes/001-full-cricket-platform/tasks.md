@@ -75,7 +75,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Context: 53000
   - Depends: T7
 
-- [ ] `T9` — Security headers and service worker rules; offline e2e; deploy M1 (AC-56, AC-57, AC-40, AC-42)
+- [x] `T9` — Security headers and service worker rules; offline e2e; deploy M1 (AC-56, AC-57, AC-40, AC-42)
   - Files: next.config.mjs, public/sw.js, components/OfflineStatus.tsx, e2e/offline.spec.ts, e2e/security-headers.spec.ts
   - Estimate: medium
   - Kind: config

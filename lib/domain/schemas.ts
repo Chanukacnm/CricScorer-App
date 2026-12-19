@@ -8,6 +8,10 @@
 
 import { z } from 'zod';
 
+// No eval: zod would otherwise probe `new Function` to speed up parsing, which the
+// Content-Security-Policy (no 'unsafe-eval', SR-14) blocks and reports as a violation.
+z.config({ jitless: true });
+
 const id = z.uuid();
 const isoDateTime = z.iso.datetime();
 const isoDate = z.iso.date();

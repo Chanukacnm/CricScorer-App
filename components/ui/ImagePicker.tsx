@@ -56,12 +56,15 @@ export default function ImagePicker({
   current,
   choice,
   onChange,
+  onBusyChange,
 }: {
   label: string;
   /** Media id already stored on the record, or null. */
   current: string | null;
   choice: ImageChoice;
   onChange: (choice: ImageChoice) => void;
+  /** Told true while a picked file is being checked and shrunk, false when done. The form blocks Save meanwhile. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export default function ImagePicker({
     if (!file) return;
     setError(null);
     setBusy(true);
+    onBusyChange?.(true);
     try {
       await validateImageFile(file);
       const img = await processImage(file);
@@ -87,6 +91,7 @@ export default function ImagePicker({
       }
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 

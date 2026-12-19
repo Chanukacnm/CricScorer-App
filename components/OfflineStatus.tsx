@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 // Must match CACHE in public/sw.js.
-const CACHE = 'cricscorer-v1';
+const CACHE = 'cricscorer-v2';
 
 /**
  * Registers the service worker (production only) and shows whether the app
