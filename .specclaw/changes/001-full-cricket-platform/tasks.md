@@ -37,7 +37,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Depends: T2
   - Notes: every write validates with schemas.ts, bumps rev/updated_at, and appends to outbox. IndexedDB unavailable → throws `StorageUnavailableError` (no localStorage fallback).
 
-- [ ] `T4` — Legacy cricscorer.v1 move into IndexedDB (AC-2, AC-3, AC-59)
+- [x] `T4` — Legacy cricscorer.v1 move into IndexedDB (AC-2, AC-3, AC-59)
   - Files: lib/db/legacy.ts, lib/db/legacy.test.ts
   - Estimate: medium
   - Kind: backend
@@ -45,7 +45,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Depends: T3
   - Notes: test uses the real sampleMatch() output and a corrupt value; key renamed only after a successful write.
 
-- [ ] `T5` — Image crop and resize to ≤512 px WebP/JPEG under 300 KB, type allow-list (AC-7)
+- [x] `T5` — Image crop and resize to ≤512 px WebP/JPEG under 300 KB, type allow-list (AC-7)
   - Files: lib/db/images.ts, lib/db/images.test.ts
   - Estimate: small
   - Kind: backend
