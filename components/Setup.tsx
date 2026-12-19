@@ -44,7 +44,7 @@ export default function Setup({ draft, onDraft, onStart, onSample }: Props) {
   return (
     <section>
       <h2>Start a new match</h2>
-      <p className="note">The current match is replaced. List players in batting order, one name per line.</p>
+      <p className="note">Your other matches are kept. List players in batting order, one name per line.</p>
       <form onSubmit={submit}>
         <div><label htmlFor="tA">Team 1 name</label><input autoComplete="off" {...field('tA')} /></div>
         <div><label htmlFor="tB">Team 2 name</label><input autoComplete="off" {...field('tB')} /></div>

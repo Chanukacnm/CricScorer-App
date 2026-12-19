@@ -53,7 +53,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Depends: T3
   - Notes: magic-byte check for PNG/JPEG/WebP on the device too; GIF, SVG, PDF refused.
 
-- [ ] `T6` — App shell: navigation, header status, home page, current scorer moved to /match reading and writing IndexedDB (AC-8, AC-1)
+- [x] `T6` — App shell: navigation, header status, home page, current scorer moved to /match reading and writing IndexedDB (AC-8, AC-1)
   - Files: app/layout.tsx, app/page.tsx, app/globals.css, app/match/page.tsx, components/nav/AppNav.tsx, components/nav/Header.tsx, components/scoring/Scorer.tsx, components/scoring/Pad.tsx, components/scoring/Board.tsx, components/scoring/Side.tsx, components/scoring/Scorecard.tsx, components/scoring/OversView.tsx, components/scoring/Chip.tsx, components/OfflineStatus.tsx, e2e/shell.spec.ts
   - Estimate: medium
   - Kind: frontend

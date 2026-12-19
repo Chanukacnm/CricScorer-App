@@ -21,7 +21,7 @@ import {
   type WicketType,
 } from '../domain/scoring';
 import type { BallPayload, Dismissal, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
-import { addToSquad, appendEvent, create, type NewEvent } from './repo';
+import { addToSquad, appendEvent, create, get, listEvents, RecordNotFoundError, undoLastEvent, update, type NewEvent } from './repo';
 import { getDb } from './schema';
 
 export const LEGACY_KEY = 'cricscorer.v1';
@@ -239,6 +239,41 @@ function resultOf(m: LegacyMatch, teamId: Record<TeamKey, string>): MatchResult 
 }
 
 /**
+ * Writes one legacy-format match (2 teams, players, squads, match, events).
+ * Call it inside a Dexie transaction that covers all those tables.
+ * `withToss` records the batting-first team as toss winner choosing to bat, so
+ * a match with no balls yet still knows who bats first.
+ */
+async function insertLegacy(m: LegacyMatch, plan: PlanEvent[], withToss: boolean): Promise<Match> {
+  const teamId = {} as Record<TeamKey, string>;
+  const playerIds = {} as Record<TeamKey, string[]>;
+  for (const key of KEYS) {
+    const t = m.cfg.teams[key];
+    const team = await create('teams', { name: t.name, shortName: deriveShortName(t.name), colour: TEAM_COLOUR[key], logoPath: null });
+    teamId[key] = team.id;
+    playerIds[key] = [];
+    for (const name of t.pl) {
+      const p = await create('players', { fullName: name, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
+      await addToSquad(team.id, p.id);
+      playerIds[key].push(p.id);
+    }
+  }
+  const match = await create('matches', {
+    tournamentId: null, stage: null, round: null, groupNo: null, bracketSlot: null,
+    teamA: teamId.A, teamB: teamId.B, overs: m.cfg.overs, ballType: 'other',
+    ground: null, startsAt: null,
+    tossWinner: withToss ? teamId[m.cfg.first] : null, tossDecision: withToss ? 'bat' : null,
+    xiA: playerIds.A, xiB: playerIds.B,
+    captainA: null, captainB: null, keeperA: null, keeperB: null,
+    status: m.result === null ? 'live' : 'completed',
+    result: resultOf(m, teamId),
+    shareId: null, shareEnabled: false,
+  });
+  for (const p of plan) await appendEvent(match.id, toEvent(p, playerIds));
+  return match;
+}
+
+/**
  * Moves the old saved match into IndexedDB. Returns the new match id, or null
  * when there is nothing to move. Throws LegacyMigrationError on any failure;
  * the old key is then left untouched and nothing is written.
@@ -263,30 +298,7 @@ export async function migrateLegacy(storage: LegacyStorage = localStorage): Prom
       'rw',
       [db.teams, db.players, db.squadMembers, db.matches, db.matchEvents, db.outbox, db.meta],
       async () => {
-        const teamId = {} as Record<TeamKey, string>;
-        const playerIds = {} as Record<TeamKey, string[]>;
-        for (const key of KEYS) {
-          const t = m.cfg.teams[key];
-          const team = await create('teams', { name: t.name, shortName: deriveShortName(t.name), colour: TEAM_COLOUR[key], logoPath: null });
-          teamId[key] = team.id;
-          playerIds[key] = [];
-          for (const name of t.pl) {
-            const p = await create('players', { fullName: name, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
-            await addToSquad(team.id, p.id);
-            playerIds[key].push(p.id);
-          }
-        }
-        const match = await create('matches', {
-          tournamentId: null, stage: null, round: null, groupNo: null, bracketSlot: null,
-          teamA: teamId.A, teamB: teamId.B, overs: m.cfg.overs, ballType: 'other',
-          ground: null, startsAt: null, tossWinner: null, tossDecision: null,
-          xiA: playerIds.A, xiB: playerIds.B,
-          captainA: null, captainB: null, keeperA: null, keeperB: null,
-          status: m.result === null ? 'live' : 'completed',
-          result: resultOf(m, teamId),
-          shareId: null, shareEnabled: false,
-        });
-        for (const p of plan) await appendEvent(match.id, toEvent(p, playerIds));
+        const match = await insertLegacy(m, plan, false);
         await db.meta.put({ key: META_KEY, value: { matchId: match.id, at: new Date().toISOString() } });
         return match.id;
       },
@@ -418,4 +430,43 @@ export function toLegacyMatch(match: Match, events: MatchEvent[], teams: Team[],
 
   const team = (key: TeamKey) => ({ name: teamOf(key === 'A' ? match.teamA : match.teamB).name, pl: xi[key].map(nameOf) });
   return { cfg: { teams: { A: team('A'), B: team('B') }, overs: match.overs, first }, inn, result, sample: false };
+}
+
+// ---- live scoring helpers -------------------------------------------------
+
+const MATCH_TABLES = () => {
+  const db = getDb();
+  return [db.teams, db.players, db.squadMembers, db.matches, db.matchEvents, db.outbox];
+};
+
+/** Stores a legacy-format match as new rows (used by New match and Load sample match). Returns the match id. */
+export async function saveLegacyMatch(m: LegacyMatch): Promise<string> {
+  return getDb().transaction('rw', MATCH_TABLES(), async () => (await insertLegacy(m, planEvents(m), true)).id);
+}
+
+/** Same JSON for the same data whatever the key order. */
+const canon = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
+const eventKey = (e: { innings: number; kind: string; payload: unknown }) => canon([e.innings, e.kind, e.payload]);
+
+/**
+ * Makes the stored events of a match equal to the events the old engine state
+ * `m` implies. Events that no longer fit (after undo) are undone from the end,
+ * new ones are appended, then status and result are updated. Undo therefore
+ * removes every event the undone action added (ball, swap, batter, bowler).
+ */
+export async function syncLegacyMatch(matchId: string, m: LegacyMatch): Promise<void> {
+  const match = await get('matches', matchId);
+  if (!match) throw new RecordNotFoundError('matches', matchId);
+  const ids = { A: match.xiA, B: match.xiB };
+  const want = planEvents(m).map((p) => toEvent(p, ids));
+  const have = await listEvents(matchId);
+  let n = 0;
+  while (n < have.length && n < want.length && eventKey(have[n]) === eventKey(want[n])) n++;
+  for (let i = have.length; i > n; i--) await undoLastEvent(matchId);
+  for (const e of want.slice(n)) await appendEvent(matchId, e);
+  const status = m.result === null ? 'live' : 'completed';
+  const result = resultOf(m, { A: match.teamA, B: match.teamB });
+  if (match.status !== status || canon(match.result) !== canon(result)) await update('matches', matchId, { status, result });
 }

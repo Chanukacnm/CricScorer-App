@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Barlow_Condensed, Inter } from 'next/font/google';
 import './globals.css';
+import AppNav from '@/components/nav/AppNav';
+import Header from '@/components/nav/Header';
+import Startup from '@/components/nav/Startup';
 
 const head = Barlow_Condensed({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-head' });
 const body = Inter({ subsets: ['latin'], variable: '--font-body' });
@@ -26,7 +29,16 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${head.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        <div className="shell">
+          <Header />
+          <AppNav />
+          <div className="content">
+            <Startup />
+            {children}
+          </div>
+        </div>
+      </body>
     </html>
   );
 }
