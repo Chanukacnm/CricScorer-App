@@ -14,7 +14,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
 
 ### Wave 1 — M1 Data foundation, navigation, teams and players
 
-- [ ] `T1` — Tooling: Vitest (jsdom + fake-indexeddb), Playwright, new dependencies, bundle and secrets checks (AC-41, AC-47, AC-62)
+- [x] `T1` — Tooling: Vitest (jsdom + fake-indexeddb), Playwright, new dependencies, bundle and secrets checks (AC-41, AC-47, AC-62)
   - Files: package.json, vitest.config.ts, playwright.config.ts, scripts/check-bundle.mjs, scripts/check-secrets.mjs, .gitignore
   - Estimate: small
   - Kind: config

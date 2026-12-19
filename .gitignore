@@ -18,3 +18,7 @@ next-env.d.ts
 
 # specclaw: per-change dispatch locks. Transient, never committed.
 .specclaw/changes/**/.lock/
+
+# Playwright output
+test-results/
+playwright-report/
