@@ -162,6 +162,39 @@ export async function update<T extends RecordTable>(
   });
 }
 
+/** What to do with a record's image on save (see components/ui/ImagePicker). */
+export type ImageChoice = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; blob: Blob; mime: string };
+
+/**
+ * Saves a team or player together with its image in ONE transaction: the new media row, the
+ * record row, its outbox entry, and removal of the replaced media row. If validation fails
+ * nothing is written, so no unused media row is left behind.
+ */
+export async function saveWithImage<T extends 'teams' | 'players'>(
+  table: T,
+  id: string | null,
+  field: T extends 'teams' ? 'logoPath' : 'photoPath',
+  data: Omit<NewRow<T>, 'logoPath' | 'photoPath'>,
+  choice: ImageChoice,
+): Promise<RowOf[T]> {
+  const db = getDb();
+  return db.transaction('rw', db.table(table), db.outbox, db.media, async () => {
+    const existing = id ? ((await db.table(table).get(id)) as Record<string, unknown> | undefined) : undefined;
+    if (id && !existing) throw new RecordNotFoundError(table, id);
+    const oldMediaId = (existing?.[field] as string | null | undefined) ?? null;
+    let path = oldMediaId;
+    if (choice.kind === 'remove') path = null;
+    if (choice.kind === 'new') {
+      path = crypto.randomUUID();
+      await db.media.put({ id: path, blob: choice.blob, mime: choice.mime, uploaded: false });
+    }
+    const full = { ...data, [field]: path } as unknown as NewRow<T>;
+    const row = id ? await update(table, id, full) : await create(table, full);
+    if (oldMediaId && oldMediaId !== path) await db.media.delete(oldMediaId);
+    return row;
+  });
+}
+
 /** Soft delete: sets deletedAt. The row stays (old matches still point to it). */
 export async function archive<T extends RecordTable>(table: T, id: string): Promise<RowOf[T]> {
   const db = getDb();
@@ -274,6 +307,31 @@ export async function listSquad(teamId: string): Promise<SquadEntry[]> {
     if (player.deletedAt === null) entries.push({ link, player });
   });
   return entries.sort((a, b) => a.player.fullName.localeCompare(b.player.fullName));
+}
+
+/** Active teams a player belongs to, sorted by name. */
+export async function listPlayerTeams(playerId: string): Promise<Team[]> {
+  const db = getDb();
+  const links = (await db.squadMembers.where('playerId').equals(playerId).toArray()).filter((l) => l.deletedAt === null);
+  const teams = await db.teams.bulkGet(links.map((l) => l.teamId));
+  return teams
+    .filter((t): t is Team => !!t && t.deletedAt === null)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Map of player id to the active teams the player belongs to. */
+export async function listTeamsByPlayer(): Promise<Map<string, Team[]>> {
+  const db = getDb();
+  const [links, teams] = await Promise.all([db.squadMembers.toArray(), db.teams.toArray()]);
+  const byId = new Map(teams.filter((t) => t.deletedAt === null).map((t) => [t.id, t]));
+  const out = new Map<string, Team[]>();
+  for (const l of links) {
+    const t = byId.get(l.teamId);
+    if (l.deletedAt !== null || !t) continue;
+    out.set(l.playerId, [...(out.get(l.playerId) ?? []), t]);
+  }
+  for (const list of out.values()) list.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
 }
 
 export interface MatchFilter {

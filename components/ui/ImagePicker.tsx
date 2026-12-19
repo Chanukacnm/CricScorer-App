@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { getDb } from '@/lib/db/schema';
+import type { ImageChoice } from '@/lib/db/repo';
 import { ImageRejectedError, processImage, validateImageFile } from '@/lib/db/images';
 
 /** Object URL for a stored image (media table id). Revoked when the id changes or the component unmounts. */
@@ -27,20 +28,48 @@ export function useMediaUrl(mediaId: string | null): string | null {
   return mediaId && state?.id === mediaId ? state.url : null;
 }
 
-/** Picks an image, checks and shrinks it (FR-7), stores it in the media table and returns its id. */
+/**
+ * What the form should do with the image when it saves.
+ * keep: leave the stored image as it is. remove: clear it. new: store this processed blob.
+ */
+export type { ImageChoice };
+
+function usePendingUrl(choice: ImageChoice): string | null {
+  const blob = choice.kind === 'new' ? choice.blob : null;
+  const [state, setState] = useState<{ blob: Blob; url: string } | null>(null);
+  useEffect(() => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    setState({ blob, url });
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+  return blob && state?.blob === blob ? state.url : null;
+}
+
+/**
+ * Picks an image, checks and shrinks it (FR-7) and hands the processed blob back to the form
+ * as a choice. Nothing is written to the database here: the form saves the image together with
+ * its record (saveWithImage), so cancelling leaves no unused media row.
+ */
 export default function ImagePicker({
   label,
-  value,
+  current,
+  choice,
   onChange,
 }: {
   label: string;
-  value: string | null;
-  onChange: (mediaId: string | null) => void;
+  /** Media id already stored on the record, or null. */
+  current: string | null;
+  choice: ImageChoice;
+  onChange: (choice: ImageChoice) => void;
 }) {
   const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const url = useMediaUrl(value);
+  const storedUrl = useMediaUrl(choice.kind === 'keep' ? current : null);
+  const pendingUrl = usePendingUrl(choice);
+  const url = pendingUrl ?? storedUrl;
+  const hasImage = choice.kind === 'new' || (choice.kind === 'keep' && current !== null);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -49,14 +78,12 @@ export default function ImagePicker({
     try {
       await validateImageFile(file);
       const img = await processImage(file);
-      const mediaId = crypto.randomUUID();
-      await getDb().media.put({ id: mediaId, blob: img.blob, mime: img.mime, uploaded: false });
-      onChange(mediaId);
+      onChange({ kind: 'new', blob: img.blob, mime: img.mime });
     } catch (e) {
       if (e instanceof ImageRejectedError) setError(e.message);
       else {
-        console.error('CricScorer: image save failed', e);
-        setError('This image could not be saved. Please try another one.');
+        console.error('CricScorer: image processing failed', e);
+        setError('This image could not be read. Please try another one.');
       }
     } finally {
       setBusy(false);
@@ -81,8 +108,8 @@ export default function ImagePicker({
             e.target.value = '';
           }}
         />
-        {value && (
-          <button type="button" className="btn" onClick={() => onChange(null)}>
+        {hasImage && (
+          <button type="button" className="btn" onClick={() => onChange({ kind: 'remove' })}>
             Remove image
           </button>
         )}

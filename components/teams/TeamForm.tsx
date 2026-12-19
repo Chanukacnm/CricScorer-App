@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import ImagePicker from '@/components/ui/ImagePicker';
-import { create, DuplicateTeamNameError, RowValidationError, update } from '@/lib/db/repo';
+import ImagePicker, { type ImageChoice } from '@/components/ui/ImagePicker';
+import { DuplicateTeamNameError, RowValidationError, saveWithImage } from '@/lib/db/repo';
 import type { Team } from '@/lib/domain/types';
 
 const FIELD_MESSAGES: Record<string, string> = {
@@ -33,7 +33,7 @@ export default function TeamForm({
   const [shortName, setShortName] = useState(team?.shortName ?? '');
   const [shortTouched, setShortTouched] = useState(!!team);
   const [colour, setColour] = useState(team?.colour ?? '#0d4a33');
-  const [logoPath, setLogoPath] = useState<string | null>(team?.logoPath ?? null);
+  const [logo, setLogo] = useState<ImageChoice>({ kind: 'keep' });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,9 +43,9 @@ export default function TeamForm({
     setFields({});
     setFormError(null);
     setSaving(true);
-    const data = { name: name.trim(), shortName, colour, logoPath };
+    const data = { name: name.trim(), shortName, colour };
     try {
-      const saved = team ? await update('teams', team.id, data) : await create('teams', data);
+      const saved = await saveWithImage('teams', team?.id ?? null, 'logoPath', data, logo);
       onSaved(saved);
     } catch (err) {
       if (err instanceof RowValidationError) {
@@ -108,7 +108,7 @@ export default function TeamForm({
         <input id="team-colour" type="color" value={colour} onChange={(e) => setColour(e.target.value)} />
         <p className="err">{fields.colour}</p>
       </div>
-      <ImagePicker label="Logo (optional)" value={logoPath} onChange={setLogoPath} />
+      <ImagePicker label="Logo (optional)" current={team?.logoPath ?? null} choice={logo} onChange={setLogo} />
       <p className="err">{fields.logoPath}</p>
       <div className="row">
         <button type="submit" className="btn pri" disabled={saving}>

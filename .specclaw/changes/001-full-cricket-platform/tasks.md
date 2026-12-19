@@ -68,7 +68,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Context: 53000
   - Depends: T5, T6
 
-- [ ] `T8` — Players list and player profile form (AC-5, AC-7)
+- [x] `T8` — Players list and player profile form (AC-5, AC-7)
   - Files: app/players/page.tsx, app/player/page.tsx, components/players/PlayerForm.tsx, components/players/PlayerList.tsx, e2e/players.spec.ts
   - Estimate: medium
   - Kind: frontend

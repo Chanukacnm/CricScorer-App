@@ -7,6 +7,8 @@ import {
   get,
   listEvents,
   listMatches,
+  listPlayerTeams,
+  listTeamsByPlayer,
   listSquad,
   searchPlayers,
   searchTeams,
@@ -34,3 +36,10 @@ export const useMatch = (id: string | null) =>
 
 export const useMatchEvents = (matchId: string | null) =>
   useLiveQuery(() => (matchId ? listEvents(matchId) : []), [matchId]);
+
+/** Active teams a player belongs to, sorted by name. */
+export const usePlayerTeams = (playerId: string | null) =>
+  useLiveQuery(() => (playerId ? listPlayerTeams(playerId) : []), [playerId]);
+
+/** Active team names per player id, for the players list. */
+export const useTeamsByPlayer = () => useLiveQuery(() => listTeamsByPlayer(), []);
