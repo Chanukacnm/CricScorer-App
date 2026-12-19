@@ -84,6 +84,26 @@ export class RecordNotFoundError extends Error {
 
 const now = () => new Date().toISOString();
 
+export class DuplicateTeamNameError extends Error {
+  constructor(name: string) {
+    super(`You already have an active team named "${name}". Choose a different name.`);
+    this.name = 'DuplicateTeamNameError';
+  }
+}
+
+/**
+ * AC-4: refuses a second active team with the same name (case-insensitive, trimmed)
+ * for the same owner. Call inside a transaction that includes the teams table.
+ */
+export async function assertUniqueTeamName(db: CricScorerDB, team: Team): Promise<void> {
+  if (team.deletedAt !== null) return;
+  const key = team.name.trim().toLowerCase();
+  const clash = (await db.teams.toArray()).some(
+    (t) => t.id !== team.id && t.deletedAt === null && t.ownerId === team.ownerId && t.name.trim().toLowerCase() === key,
+  );
+  if (clash) throw new DuplicateTeamNameError(team.name.trim());
+}
+
 function validate<T extends EntityTableName>(table: T, row: unknown): RowOf[T] {
   const parsed = schemaOf[table].safeParse(row);
   if (!parsed.success) throw new RowValidationError(table, parsed.error.issues);
@@ -110,7 +130,10 @@ export async function create<T extends RecordTable>(table: T, data: NewRow<T>): 
     rev: 1,
   });
   const db = getDb();
-  await db.transaction('rw', db.table(table), db.outbox, () => put(db, table, row, 'upsert'));
+  await db.transaction('rw', db.table(table), db.outbox, async () => {
+    if (table === 'teams') await assertUniqueTeamName(db, row as Team);
+    await put(db, table, row, 'upsert');
+  });
   return row;
 }
 
@@ -133,6 +156,7 @@ export async function update<T extends RecordTable>(
       updatedAt: now(),
       rev: existing.rev + 1,
     });
+    if (table === 'teams') await assertUniqueTeamName(db, row as Team);
     await put(db, table, row, 'upsert');
     return row;
   });

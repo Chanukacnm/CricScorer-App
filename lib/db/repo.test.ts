@@ -5,6 +5,7 @@ import {
   appendEvent,
   archive,
   create,
+  DuplicateTeamNameError,
   get,
   listEvents,
   listSquad,
@@ -226,5 +227,23 @@ describe('storage', () => {
     closeDb();
     vi.stubGlobal('indexedDB', undefined);
     expect(() => getDb()).toThrow(StorageUnavailableError);
+  });
+});
+
+describe('AC-4: unique active team name', () => {
+  it('refuses a same name (case-insensitive, trimmed) on create and on rename', async () => {
+    await create('teams', team('Lions', 'LIO'));
+    await expect(create('teams', team('  lions ', 'LIX'))).rejects.toBeInstanceOf(DuplicateTeamNameError);
+    const other = await create('teams', team('Tigers', 'TIG'));
+    await expect(update('teams', other.id, { name: 'LIONS' })).rejects.toBeInstanceOf(DuplicateTeamNameError);
+    await update('teams', other.id, { colour: '#112233' });
+    expect(await searchTeams()).toHaveLength(2);
+  });
+
+  it('allows the name again once the first team is archived', async () => {
+    const a = await create('teams', team('Lions', 'LIO'));
+    await archive('teams', a.id);
+    await create('teams', team('Lions', 'LIO'));
+    expect(await searchTeams('lions')).toHaveLength(1);
   });
 });

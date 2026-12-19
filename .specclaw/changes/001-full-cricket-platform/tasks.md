@@ -61,7 +61,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Depends: T3, T4
   - Notes: moves existing components into components/scoring/; legacy move runs once on app start with an error banner on failure.
 
-- [ ] `T7` — Teams list, team page and squad management (AC-4, AC-6, AC-58)
+- [x] `T7` — Teams list, team page and squad management (AC-4, AC-6, AC-58)
   - Files: app/teams/page.tsx, app/team/page.tsx, components/teams/TeamForm.tsx, components/teams/TeamList.tsx, components/teams/Squad.tsx, components/ui/ImagePicker.tsx, components/ui/SearchBox.tsx, e2e/teams.spec.ts
   - Estimate: medium
   - Kind: frontend
