@@ -1,0 +1,36 @@
+// React hooks over the local database. Each re-renders when the data changes.
+// A hook returns undefined while loading; single-record hooks return null when
+// the record does not exist.
+
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  get,
+  listEvents,
+  listMatches,
+  listSquad,
+  searchPlayers,
+  searchTeams,
+  type MatchFilter,
+} from './repo';
+
+export const useTeams = (search = '') => useLiveQuery(() => searchTeams(search), [search]);
+
+export const useTeam = (id: string | null) =>
+  useLiveQuery(async () => (id ? ((await get('teams', id)) ?? null) : null), [id]);
+
+export const usePlayers = (search = '') => useLiveQuery(() => searchPlayers(search), [search]);
+
+export const usePlayer = (id: string | null) =>
+  useLiveQuery(async () => (id ? ((await get('players', id)) ?? null) : null), [id]);
+
+export const useSquad = (teamId: string | null) =>
+  useLiveQuery(() => (teamId ? listSquad(teamId) : []), [teamId]);
+
+export const useMatches = (filter: MatchFilter = {}) =>
+  useLiveQuery(() => listMatches(filter), [filter.status, filter.tournamentId, filter.teamId]);
+
+export const useMatch = (id: string | null) =>
+  useLiveQuery(async () => (id ? ((await get('matches', id)) ?? null) : null), [id]);
+
+export const useMatchEvents = (matchId: string | null) =>
+  useLiveQuery(() => (matchId ? listEvents(matchId) : []), [matchId]);

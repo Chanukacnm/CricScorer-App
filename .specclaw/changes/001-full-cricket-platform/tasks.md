@@ -21,7 +21,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Context: 39000
   - Notes: add dexie, dexie-react-hooks, zod; dev fake-indexeddb, @playwright/test, jsdom. Scripts: test, e2e, check (typecheck + bundle + secrets). Each dependency's reason is in design.md.
 
-- [ ] `T2` — Domain types and zod schemas; move scoring engine to lib/domain with no behaviour change (AC-11, AC-59)
+- [x] `T2` — Domain types and zod schemas; move scoring engine to lib/domain with no behaviour change (AC-11, AC-59)
   - Files: lib/domain/types.ts, lib/domain/schemas.ts, lib/domain/scoring.ts, lib/domain/scoring.test.ts, lib/scoring.ts, lib/scoring.test.ts, lib/domain/schemas.test.ts
   - Estimate: medium
   - Kind: backend
@@ -29,7 +29,7 @@ Context = start-up and files read (from `specclaw-budget estimate`) + expected d
   - Depends: T1
   - Notes: lib/scoring.ts re-exports from lib/domain/scoring.ts until T16 removes it. Schemas cover every entity and event kind in design.md, with string caps and enums.
 
-- [ ] `T3` — Dexie database, repositories, outbox and live-query hooks (AC-1)
+- [x] `T3` — Dexie database, repositories, outbox and live-query hooks (AC-1)
   - Files: lib/db/schema.ts, lib/db/repo.ts, lib/db/hooks.ts, lib/db/repo.test.ts
   - Estimate: medium
   - Kind: backend
