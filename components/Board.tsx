@@ -1,0 +1,27 @@
+import { calc, ovs, pl, rate, target, type Match } from '@/lib/scoring';
+
+export default function Board({ m }: { m: Match }) {
+  const T = m.cfg.teams, k = m.inn.length - 1, inn = m.inn[k], c = calc(m, k);
+  const maxBalls = m.cfg.overs * 6;
+  const chasing = k === 1 && !m.result;
+  const need = chasing ? target(m) - c.tot : 0, left = maxBalls - c.legal;
+  const first = k === 1 ? calc(m, 0) : null;
+
+  return (
+    <div className="board">
+      <div>
+        <div className="team">{T[inn.bat].name} · {k === 0 ? '1st' : '2nd'} innings</div>
+        <div className="score">{c.tot}/{c.wk}<small>{ovs(c.legal)} of {m.cfg.overs} ov</small></div>
+      </div>
+      <div className="rates">
+        <span className="pill">CRR<b>{rate(c.tot, c.legal)}</b></span>
+        {chasing && <span className="pill">RRR<b>{rate(need, left)}</b></span>}
+        {first
+          ? <span className="pill">{T[m.inn[0].bat].name}<b>{first.tot}/{first.wk}</b></span>
+          : <span className="pill">Projected<b>{c.legal ? Math.round((c.tot / c.legal) * maxBalls) : 0}</b></span>}
+      </div>
+      {m.result && <div className="chase done">{m.result}</div>}
+      {chasing && <div className="chase">Need {pl(need, 'run')} from {pl(left, 'ball')} · target {target(m)}</div>}
+    </div>
+  );
+}
