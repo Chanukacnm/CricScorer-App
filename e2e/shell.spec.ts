@@ -27,7 +27,7 @@ const savedBalls = (page: Page) =>
 const legacyValue = JSON.stringify({
   m: {
     cfg: { teams: { A: { name: 'Legacy Lions', pl: ['L One', 'L Two'] }, B: { name: 'Legacy Bears', pl: ['B One', 'B Two'] } }, overs: 1, first: 'A' },
-    inn: [{ bat: 'A', bowl: 'B', ev: [], st: null, ns: null, bw: null, closed: false }],
+    inn: [{ bat: 'A', bowl: 'B', ev: [], st: 0, ns: 1, bw: null, closed: false }],
     result: null,
     sample: false,
   },
@@ -74,6 +74,19 @@ test('empty home, sample match, score a four, reload keeps it (AC-1)', async ({ 
   await page.goto('/');
   await expect(page.getByText('Live matches')).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
+});
+
+test('two matches with the same teams reuse the teams', async ({ page }) => {
+  for (const n of [1, 2]) {
+    await page.goto('/match?new=1');
+    await page.getByRole('button', { name: /start/i }).click();
+    await expect(page).toHaveURL(/\/match\?id=/);
+    await expect(page.locator('.score')).toBeVisible();
+    await page.goto('/');
+    await expect(page.getByText('Team 1 v Team 2')).toHaveCount(n);
+  }
+  await page.goto('/teams');
+  await expect(page.getByText('Team 1', { exact: true })).toHaveCount(1);
 });
 
 test('unknown match id shows Match not found', async ({ page }) => {

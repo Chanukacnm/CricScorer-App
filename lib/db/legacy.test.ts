@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addBall, calc, sampleMatch, type Match as LegacyMatch } from '../domain/scoring';
+import { addBall, calc, newMatch, sampleMatch, type Match as LegacyMatch } from '../domain/scoring';
 import { deleteDb, getDb } from './schema';
 import { listActive, listEvents } from './repo';
-import { deriveShortName, LEGACY_KEY, LegacyMigrationError, migrateLegacy, MIGRATED_KEY, toLegacyMatch } from './legacy';
+import { deriveShortName, LEGACY_KEY, LegacyMigrationError, migrateLegacy, MIGRATED_KEY, saveLegacyMatch, syncLegacyMatch, toLegacyMatch } from './legacy';
 
 /** In-memory stand-in for window.localStorage. */
 function fakeStorage(init: Record<string, string> = {}) {
@@ -143,5 +143,70 @@ describe('deriveShortName', () => {
     expect(deriveShortName('Royal Challengers Bangalore Club Five')).toBe('RCBC');
     expect(deriveShortName('Élan 11')).toBe('EL');
     expect(deriveShortName('11')).toBe('XX');
+  });
+});
+
+describe('a second match with the same teams', () => {
+  it('reuses the teams and their players, and adds only new players', async () => {
+    const first = await saveLegacyMatch(sampleMatch());
+    const again = sampleMatch();
+    again.cfg.teams.A.pl[10] = 'New Player';
+    const second = await saveLegacyMatch(again);
+    expect((await rowCounts()).slice(0, 4)).toEqual([2, 23, 23, 2]);
+    expect(summary(await rebuild(second))).toEqual(summary(again));
+    expect(summary(await rebuild(first))).toEqual(summary(sampleMatch()));
+  });
+
+  it('refuses a match between two teams with the same name', async () => {
+    const m = sampleMatch();
+    m.cfg.teams.B.name = m.cfg.teams.A.name.toUpperCase();
+    await expect(saveLegacyMatch(m)).rejects.toThrow('different names');
+    expect(await rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('batting first without a toss', () => {
+  it.each(['A', 'B'] as const)('stores no toss and still knows team %s bats first', async (first) => {
+    const { teams } = sampleMatch().cfg;
+    const id = await saveLegacyMatch(newMatch({ teams, overs: 5, first }));
+    const [match] = await listActive('matches');
+    expect([match.tossWinner, match.tossDecision]).toEqual([null, null]);
+    expect((await rebuild(id)).cfg.first).toBe(first);
+  });
+});
+
+describe('syncLegacyMatch', () => {
+  it('changes nothing when a save fails half-way', async () => {
+    const { teams } = sampleMatch().cfg;
+    const m = newMatch({ teams, overs: 5, first: 'A' });
+    const id = await saveLegacyMatch(m);
+    const stored = await listEvents(id);
+    const counts = await rowCounts();
+    const inn = m.inn[0];
+    [inn.st, inn.ns] = [inn.ns, inn.st]; // Swap strike before any ball: undoes every event first
+    const hook = (_k: unknown, row: { seq: number }) => { if (row.seq >= stored.length) throw new Error('storage full'); };
+    getDb().matchEvents.hook('creating', hook);
+    await expect(syncLegacyMatch(id, m)).rejects.toThrow();
+    getDb().matchEvents.hook('creating').unsubscribe(hook);
+    expect(await listEvents(id)).toEqual(stored);
+    expect(await rowCounts()).toEqual(counts);
+    await syncLegacyMatch(id, m);
+    expect((await rebuild(id)).inn[0]).toMatchObject({ st: inn.st, ns: inn.ns });
+  });
+});
+
+describe('an old tab that keeps scoring after the move', () => {
+  it('moves the newer value too, and never the same value twice', async () => {
+    const m = sampleMatch();
+    const storage = fakeStorage({ [LEGACY_KEY]: uiValue(m) });
+    const first = await migrateLegacy(storage);
+    storage.setItem(LEGACY_KEY, uiValue(m));
+    expect(await migrateLegacy(storage)).toBe(first);
+    m.inn[1].ev.pop();
+    storage.setItem(LEGACY_KEY, uiValue(m));
+    const second = await migrateLegacy(storage);
+    expect(second).not.toBe(first);
+    expect(summary(await rebuild(second!))).toEqual(summary(m));
+    expect((await rowCounts()).slice(0, 4)).toEqual([2, 22, 22, 2]);
   });
 });

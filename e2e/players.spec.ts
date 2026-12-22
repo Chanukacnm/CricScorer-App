@@ -141,7 +141,9 @@ test('the player page links to the teams the player is in', async ({ page }) => 
   await page.goto('/players');
   await expect(page.getByText('Batter · Link Team')).toBeVisible();
   await page.getByRole('link', { name: /Linked Person/ }).click();
-  await page.getByRole('link', { name: 'Link Team' }).click();
+  // The list row's own link text also holds the team name, so wait for the player page first.
+  await expect(page.getByRole('heading', { name: 'Linked Person' })).toBeVisible();
+  await page.getByRole('link', { name: 'Link Team', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Link Team' })).toBeVisible();
 });
 

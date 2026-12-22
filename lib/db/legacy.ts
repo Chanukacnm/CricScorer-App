@@ -21,7 +21,7 @@ import {
   type WicketType,
 } from '../domain/scoring';
 import type { BallPayload, Dismissal, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
-import { addToSquad, appendEvent, create, get, listEvents, RecordNotFoundError, undoLastEvent, update, type NewEvent } from './repo';
+import { addToSquad, appendEvent, create, get, listActive, listEvents, listSquad, RecordNotFoundError, undoLastEvent, update, type NewEvent } from './repo';
 import { getDb } from './schema';
 
 export const LEGACY_KEY = 'cricscorer.v1';
@@ -238,22 +238,30 @@ function resultOf(m: LegacyMatch, teamId: Record<TeamKey, string>): MatchResult 
   return { kind: 'win', winner: teamId[b > a ? m.inn[1].bat : m.inn[0].bat], text: m.result };
 }
 
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
- * Writes one legacy-format match (2 teams, players, squads, match, events).
+ * Writes one legacy-format match (teams, players, squads, match, events).
  * Call it inside a Dexie transaction that covers all those tables.
- * `withToss` records the batting-first team as toss winner choosing to bat, so
- * a match with no balls yet still knows who bats first.
+ * An active team with the same name is the same team, so it is reused, and so
+ * are the players already in its squad; only missing players are added.
+ * The toss is not known here, so it stays null; the opening batter_in events
+ * say who bats first.
  */
-async function insertLegacy(m: LegacyMatch, plan: PlanEvent[], withToss: boolean): Promise<Match> {
+async function insertLegacy(m: LegacyMatch, plan: PlanEvent[]): Promise<Match> {
+  if (sameName(m.cfg.teams.A.name, m.cfg.teams.B.name)) throw new Error('The two teams must have different names.');
+  if (!plan.some((p) => p.innings === 1 && p.kind === 'batter_in')) throw new Error('The match has no opening batters.');
   const teamId = {} as Record<TeamKey, string>;
   const playerIds = {} as Record<TeamKey, string[]>;
   for (const key of KEYS) {
     const t = m.cfg.teams[key];
-    const team = await create('teams', { name: t.name, shortName: deriveShortName(t.name), colour: TEAM_COLOUR[key], logoPath: null });
+    const known = (await listActive('teams')).find((x) => sameName(x.name, t.name));
+    const team = known ?? await create('teams', { name: t.name, shortName: deriveShortName(t.name), colour: TEAM_COLOUR[key], logoPath: null });
     teamId[key] = team.id;
     playerIds[key] = [];
+    const squad = known ? (await listSquad(team.id)).map((e) => e.player) : [];
     for (const name of t.pl) {
-      const p = await create('players', { fullName: name, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
+      const p = squad.find((x) => x.fullName === name) ?? await create('players', { fullName: name, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
       await addToSquad(team.id, p.id);
       playerIds[key].push(p.id);
     }
@@ -262,7 +270,7 @@ async function insertLegacy(m: LegacyMatch, plan: PlanEvent[], withToss: boolean
     tournamentId: null, stage: null, round: null, groupNo: null, bracketSlot: null,
     teamA: teamId.A, teamB: teamId.B, overs: m.cfg.overs, ballType: 'other',
     ground: null, startsAt: null,
-    tossWinner: withToss ? teamId[m.cfg.first] : null, tossDecision: withToss ? 'bat' : null,
+    tossWinner: null, tossDecision: null,
     xiA: playerIds.A, xiB: playerIds.B,
     captainA: null, captainB: null, keeperA: null, keeperB: null,
     status: m.result === null ? 'live' : 'completed',
@@ -283,11 +291,16 @@ export async function migrateLegacy(storage: LegacyStorage = localStorage): Prom
   if (raw === null) return null;
   const db = getDb();
 
-  const done = await db.meta.get(META_KEY);
-  if (done) {
-    // Data was written before but the rename failed; only finish the rename.
+  const movedAs = (row: { value: unknown } | undefined) => {
+    const v = row?.value as { matchId: string; raw: string } | undefined;
+    return v?.raw === raw ? v.matchId : null;
+  };
+  // The same value was written before but the rename failed: only finish the rename.
+  // A different value (an old tab kept scoring) is new data and is moved as another match.
+  const before = movedAs(await db.meta.get(META_KEY));
+  if (before) {
     rename(storage, raw);
-    return (done.value as { matchId: string }).matchId;
+    return before;
   }
 
   const m = parseLegacy(raw);
@@ -298,8 +311,11 @@ export async function migrateLegacy(storage: LegacyStorage = localStorage): Prom
       'rw',
       [db.teams, db.players, db.squadMembers, db.matches, db.matchEvents, db.outbox, db.meta],
       async () => {
-        const match = await insertLegacy(m, plan, false);
-        await db.meta.put({ key: META_KEY, value: { matchId: match.id, at: new Date().toISOString() } });
+        // Checked again inside the transaction, so two tabs cannot both move it.
+        const other = movedAs(await db.meta.get(META_KEY));
+        if (other) return other;
+        const match = await insertLegacy(m, plan);
+        await db.meta.put({ key: META_KEY, value: { matchId: match.id, raw, at: new Date().toISOString() } });
         return match.id;
       },
     );
@@ -441,7 +457,7 @@ const MATCH_TABLES = () => {
 
 /** Stores a legacy-format match as new rows (used by New match and Load sample match). Returns the match id. */
 export async function saveLegacyMatch(m: LegacyMatch): Promise<string> {
-  return getDb().transaction('rw', MATCH_TABLES(), async () => (await insertLegacy(m, planEvents(m), true)).id);
+  return getDb().transaction('rw', MATCH_TABLES(), async () => (await insertLegacy(m, planEvents(m))).id);
 }
 
 /** Same JSON for the same data whatever the key order. */
@@ -455,18 +471,21 @@ const eventKey = (e: { innings: number; kind: string; payload: unknown }) => can
  * `m` implies. Events that no longer fit (after undo) are undone from the end,
  * new ones are appended, then status and result are updated. Undo therefore
  * removes every event the undone action added (ball, swap, batter, bowler).
+ * One transaction: a stopped or failed save changes nothing.
  */
 export async function syncLegacyMatch(matchId: string, m: LegacyMatch): Promise<void> {
-  const match = await get('matches', matchId);
-  if (!match) throw new RecordNotFoundError('matches', matchId);
-  const ids = { A: match.xiA, B: match.xiB };
-  const want = planEvents(m).map((p) => toEvent(p, ids));
-  const have = await listEvents(matchId);
-  let n = 0;
-  while (n < have.length && n < want.length && eventKey(have[n]) === eventKey(want[n])) n++;
-  for (let i = have.length; i > n; i--) await undoLastEvent(matchId);
-  for (const e of want.slice(n)) await appendEvent(matchId, e);
-  const status = m.result === null ? 'live' : 'completed';
-  const result = resultOf(m, { A: match.teamA, B: match.teamB });
-  if (match.status !== status || canon(match.result) !== canon(result)) await update('matches', matchId, { status, result });
+  await getDb().transaction('rw', MATCH_TABLES(), async () => {
+    const match = await get('matches', matchId);
+    if (!match) throw new RecordNotFoundError('matches', matchId);
+    const ids = { A: match.xiA, B: match.xiB };
+    const want = planEvents(m).map((p) => toEvent(p, ids));
+    const have = await listEvents(matchId);
+    let n = 0;
+    while (n < have.length && n < want.length && eventKey(have[n]) === eventKey(want[n])) n++;
+    for (let i = have.length; i > n; i--) await undoLastEvent(matchId);
+    for (const e of want.slice(n)) await appendEvent(matchId, e);
+    const status = m.result === null ? 'live' : 'completed';
+    const result = resultOf(m, { A: match.teamA, B: match.teamB });
+    if (match.status !== status || canon(match.result) !== canon(result)) await update('matches', matchId, { status, result });
+  });
 }
