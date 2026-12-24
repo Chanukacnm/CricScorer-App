@@ -2,7 +2,7 @@
 
 **Change:** 001-full-cricket-platform
 **Started:** 2026-12-20
-**Last Updated:** 2026-12-20
+**Last Updated:** 2026-12-24
 
 ## Progress
 
@@ -14,6 +14,7 @@
 | Tasks | ✅ Done |  |
 | Build | ✅ Done | 9/9 tasks |
 | Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/2 |
 
 ## Task Progress
 
