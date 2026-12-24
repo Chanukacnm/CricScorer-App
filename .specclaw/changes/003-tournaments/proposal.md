@@ -27,7 +27,7 @@ Milestone M3 of the platform plan. It is item 6 of "Proposed Solution" in `001-f
 ## Impact
 
 - **Size:** architectural
-- **Depends on:** change 002 merged, deployed and checked on the live site.
+- **Depends on:** changes 002 and 006 to 013 merged, deployed and checked on the live site.
 - **Pull requests:** planned as smaller PRs, so each one stays near the 400-line cap. `/specclaw:plan` must split the task list for this before the build.
 
 **Decisions:** approved by the user on 2026-12-20 as part of 001. On 2026-12-24 the user chose to split 001 into one change per milestone. The decisions in the 001 proposal still apply.

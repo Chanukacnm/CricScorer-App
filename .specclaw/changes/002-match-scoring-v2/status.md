@@ -9,9 +9,9 @@
 | Phase | Status | Notes |
 |-------|--------|-------|
 | Proposal | ✅ Approved |  |
-| Spec | - | - |
-| Design | - | - |
-| Tasks | - | - |
+| Spec | ✅ Done |  |
+| Design | ✅ Done |  |
+| Tasks | ✅ Done |  |
 | Build | - | - |
 | Verify | - | - |
 

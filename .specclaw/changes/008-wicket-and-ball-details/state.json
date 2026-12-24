@@ -1,0 +1,11 @@
+{
+  "change": "008-wicket-and-ball-details",
+  "phase": "proposal",
+  "branch": "",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-24T19:43:32Z"},
+    "spec": {"status":"done","at":"2026-12-24T19:37:35Z"},
+    "tasks": {"status":"done","at":"2026-12-24T19:37:46Z"}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "change": "006-scorer-on-new-engine",
+  "phase": "proposal",
+  "branch": "",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-24T19:43:00Z"},
+    "spec": {"status":"done","at":"2026-12-24T19:36:27Z"},
+    "tasks": {"status":"done","at":"2026-12-24T19:36:37Z"}
+  }
+}

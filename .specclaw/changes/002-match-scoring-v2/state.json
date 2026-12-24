@@ -1,9 +1,12 @@
 {
   "change": "002-match-scoring-v2",
-  "phase": "proposal",
+  "phase": "tasks",
   "branch": "",
   "size": "architectural",
   "phases": {
-    "proposal": {"status":"approved","at":"2026-12-24T17:55:34Z"}
+    "proposal": {"status":"approved","at":"2026-12-24T17:55:34Z"},
+    "spec": {"status":"done","at":"2026-12-24T19:41:02Z"},
+    "design": {"status":"done","at":"2026-12-24T19:41:19Z"},
+    "tasks": {"status":"done","at":"2026-12-24T19:41:40Z"}
   }
 }

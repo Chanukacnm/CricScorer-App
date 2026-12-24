@@ -1,0 +1,11 @@
+{
+  "change": "009-retire-and-penalty",
+  "phase": "proposal",
+  "branch": "",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-24T19:43:48Z"},
+    "spec": {"status":"done","at":"2026-12-24T19:38:04Z"},
+    "tasks": {"status":"done","at":"2026-12-24T19:38:17Z"}
+  }
+}
