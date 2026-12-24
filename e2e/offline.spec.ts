@@ -104,8 +104,8 @@ test('with the network off every page opens and a match is created, scored and k
 });
 
 test('pages still open offline after the browser is closed and opened again (AC-40)', async ({ baseURL }) => {
-  // Starts and closes two full Chrome browsers. Closing one took 50 s on a fully loaded computer (1 s when idle).
-  test.setTimeout(150_000);
+  // Starts and closes two full Chrome browsers. Closing one took 84 s on a loaded computer (1 s when idle).
+  test.setTimeout(300_000);
   const dir = mkdtempSync(join(tmpdir(), 'cricscorer-offline-'));
   const opts = { channel: 'chrome', baseURL, viewport: test.info().project.use.viewport ?? undefined };
   try {
