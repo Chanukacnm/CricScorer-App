@@ -1,0 +1,11 @@
+{
+  "change": "007-match-setup",
+  "phase": "proposal",
+  "branch": "",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-24T19:43:16Z"},
+    "spec": {"status":"done","at":"2026-12-24T19:37:00Z"},
+    "tasks": {"status":"done","at":"2026-12-24T19:37:14Z"}
+  }
+}

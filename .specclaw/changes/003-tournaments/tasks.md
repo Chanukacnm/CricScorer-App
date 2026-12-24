@@ -6,7 +6,7 @@
 
 ## Summary
 
-First plan, moved from 001. The first task needs change 002 to be merged and deployed. `/specclaw:plan` must split this list into smaller PRs before the build.
+First plan, moved from 001. The first task needs changes 002 and 006 to 013 to be merged and deployed. `/specclaw:plan` must split this list into smaller PRs before the build.
 
 ## Tasks
 
@@ -25,7 +25,7 @@ First plan, moved from 001. The first task needs change 002 to be merged and dep
   - Context: 56000
   - Depends: T17
 
-- [ ] `T19` — Tournament create, team picker, fixture list and fixture editing; start a fixture as a match (FR-17, FR-18)
+- [ ] `T19` — Tournament create, team picker, fixture list and fixture editing; start a fixture as a match, tournament filter on the Matches list (FR-17, FR-18, AC-21)
   - Files: app/tournaments/page.tsx, app/tournament/new/page.tsx, app/tournament/page.tsx, components/tournaments/TournamentForm.tsx, components/tournaments/Fixtures.tsx, components/tournaments/FixtureEdit.tsx, components/match-setup/Wizard.tsx, e2e/tournament.spec.ts
   - Estimate: medium
   - Kind: frontend

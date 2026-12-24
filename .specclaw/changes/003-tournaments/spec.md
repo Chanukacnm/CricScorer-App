@@ -32,6 +32,8 @@ Milestone M3. The overview and assumptions in `001-full-cricket-platform/spec.md
 ## Acceptance Criteria
 
 - [ ] **AC-1 (tournament part)** A tournament made on its screen is still there after a page reload (e2e). The data layer part was done in 001.
+- [ ] **AC-20 (tournament part)** A no result or abandoned match counts as NR in the points table (unit).
+- [ ] **AC-21 (tournament part)** The Matches list can be filtered by tournament (e2e).
 - [ ] **AC-23** Round-robin for n = 2…32 teams gives every pair exactly once (twice for double), no team twice in a round, and a bye each round when n is odd (unit, property test over all n).
 - [ ] **AC-24** Knockout for n = 2…32 has ⌈log2 n⌉ rounds and exactly 2^⌈log2 n⌉ − n byes in round 1 (unit).
 - [ ] **AC-25** Groups + knockout seeds group winners apart in the knockout (unit).
@@ -41,7 +43,7 @@ Milestone M3. The overview and assumptions in `001-full-cricket-platform/spec.md
 - [ ] **AC-29** Leaderboards show the right top 5 for a seeded tournament fixture with hand-checked numbers, and apply the minimum balls/overs rules (unit).
 - [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
 - [ ] **AC-41** `npm test`, `npm run typecheck` and `npm run build` pass; Playwright e2e passes on Chromium at 375 px and 1280 px.
-- [ ] **AC-42** Before the first task of this change starts, M2 (change 002) is deployed to Vercel production and its main flow is checked on the live URL.
+- [ ] **AC-42** Before the first task of this change starts, M2 (changes 002 and 006 to 013) is deployed to Vercel production and its main flow is checked on the live URL.
 - [ ] **AC-58 (SR-16)** A grep check finds no `dangerouslySetInnerHTML` in `app/`, `components/` or `lib/`; a team named `<img src=x onerror=alert(1)>` renders as text (e2e).
 - [ ] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
 

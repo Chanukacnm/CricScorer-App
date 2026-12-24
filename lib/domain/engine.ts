@@ -1,0 +1,230 @@
+// Scoring engine v2. Replays the stored events of a match (player ids) into its state.
+// Pure: no storage and no screen code. Every number on screen comes from replay() and calc().
+//
+// Rules about what a scorer may do are in ./actions.ts, not here: a stored match must still
+// open when a newer rule would refuse one of its balls. Only events that cannot be applied
+// at all stop the replay, with a MatchDataError.
+
+import { other, ovs, pl, type Extra, type TeamKey } from './scoring';
+import type { BallPayload, Dismissal, MatchEvent, MatchResult } from './types';
+
+export interface Person { id: string; name: string }
+export interface Side { id: string; name: string; xi: Person[]; keeper: string | null }
+/** What must be known before the first event. `first` is null for matches made without a toss. */
+export interface Setup { id: string; teams: Record<TeamKey, Side>; overs: number; first: TeamKey | null }
+
+/** One delivery. Players are positions in the playing XI of their side. */
+export interface Ball {
+  r: number; x: Extra | null; boundary: boolean;
+  w: { t: Dismissal; who: number; fielder: number | null } | null;
+  st: number; ns: number; bw: number;
+}
+export interface Innings {
+  bat: TeamKey; bowl: TeamKey; ev: Ball[];
+  st: number | null; ns: number | null; bw: number | null; closed: boolean;
+  tot: number; wk: number; legal: number;
+}
+export interface State { cfg: Setup; inn: Innings[]; result: MatchResult | null }
+
+export interface Out { t: Dismissal; bw: string; fielder: string | null; byKeeper: boolean }
+export interface BatStat { id: string; n: string; r: number; b: number; f: number; s: number; out: Out | null; in: boolean }
+export interface BowlStat { id: string; n: string; bl: number; r: number; w: number; m: number }
+export interface Over { b: Ball[]; r: number; br: number; w: number; bw: number | null }
+export interface LogLine { e: Ball; ball: string; bwn: string; btn: string; outn: string }
+export interface Fow { wk: number; tot: number; n: string; ov: string }
+export interface InningsCalc {
+  B: BatStat[]; W: BowlStat[]; ext: Record<Extra, number>; overs: Over[]; cur: Over;
+  log: LogLine[]; fow: Fow[]; order: number[]; tot: number; wk: number; legal: number;
+  /** Runs and balls of the current partnership. */
+  pr: number; prb: number;
+}
+
+/** The stored events of a match cannot be scored. Names the match and the event. */
+export class MatchDataError extends Error {
+  constructor(readonly matchId: string, readonly seq: number | null, why: string) {
+    super(`Match ${matchId}${seq === null ? '' : `, event ${seq}`}: ${why}`);
+    this.name = 'MatchDataError';
+  }
+}
+
+export const isLegal = (b: Ball) => b.x !== 'wd' && b.x !== 'nb';
+const added = (b: Ball) => b.r + (isLegal(b) ? 0 : 1);
+
+const newInnings = (bat: TeamKey): Innings =>
+  ({ bat, bowl: other(bat), ev: [], st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0 });
+
+export const target = (s: State) => s.inn[0].tot + 1;
+
+function winOrTie(s: State): MatchResult {
+  const [a, b] = s.inn, side = (i: Innings) => s.cfg.teams[i.bat];
+  if (a.tot === b.tot) return { kind: 'tie', text: 'Match tied' };
+  if (a.tot > b.tot) return { kind: 'win', winner: side(a).id, text: `${side(a).name} won by ${pl(a.tot - b.tot, 'run')}` };
+  return { kind: 'win', winner: side(b).id, text: `${side(b).name} won by ${pl(side(b).xi.length - 1 - b.wk, 'wicket')}` };
+}
+
+const LOST = 'a batter who is not out was replaced at the crease';
+
+/** Events that still count, in order. */
+export const liveEvents = (events: MatchEvent[]) =>
+  events.filter((e) => e.deletedAt === null).sort((a, b) => a.seq - b.seq);
+
+/** Who bats first when the toss is not stored: the side of the first batter. */
+function firstSide(cfg: Setup, live: MatchEvent[]): TeamKey {
+  if (cfg.first) return cfg.first;
+  const e = live.find((x) => x.kind === 'batter_in' || x.kind === 'ball');
+  const player = e?.kind === 'batter_in' ? e.payload.player : e?.kind === 'ball' ? e.payload.striker : null;
+  const side = (['A', 'B'] as const).find((k) => cfg.teams[k].xi.some((p) => p.id === player));
+  if (!side) throw new MatchDataError(cfg.id, e?.seq ?? null, 'cannot tell which team bats first');
+  return side;
+}
+
+export function replay(cfg: Setup, events: MatchEvent[]): State {
+  const live = liveEvents(events);
+  const s: State = { cfg, inn: [newInnings(firstSide(cfg, live))], result: null };
+  // Version 1 stores a new batter plus a swap as two 'batter_in' events, so for one event a batter
+  // who is not out can be off the crease. They must be back before anything else happens.
+  let moving: number | null = null;
+  for (const e of live) {
+    const fail = (why: string): never => { throw new MatchDataError(cfg.id, e.seq, why); };
+    if (e.matchId !== cfg.id) fail(`belongs to match ${e.matchId}`);
+    if (s.result) fail(`a '${e.kind}' event after the match ended`);
+    if (e.innings !== s.inn.length) fail(`is for innings ${e.innings}, but innings ${s.inn.length} is open`);
+    const inn = s.inn[s.inn.length - 1];
+    const pos = (key: TeamKey, id: string) => {
+      const i = cfg.teams[key].xi.findIndex((p) => p.id === id);
+      return i >= 0 ? i : fail(`player ${id} is not in the playing XI of ${cfg.teams[key].name}`);
+    };
+    if (moving !== null && e.kind !== 'batter_in') fail(LOST);
+    switch (e.kind) {
+      case 'batter_in': {
+        const i = pos(inn.bat, e.payload.player);
+        if (inn.ev.some((b) => b.w?.who === i)) fail(`player ${e.payload.player} is already out`);
+        const [to, from] = e.payload.end === 'striker' ? (['st', 'ns'] as const) : (['ns', 'st'] as const);
+        if (inn[to] === i) fail(`player ${e.payload.player} is already at that end`);
+        if (inn[from] === i) inn[from] = null;
+        if (moving !== null && moving !== i) fail(LOST);
+        moving = inn[to];
+        inn[to] = i;
+        break;
+      }
+      case 'bowler_change':
+        inn.bw = pos(inn.bowl, e.payload.bowler);
+        break;
+      case 'swap':
+        [inn.st, inn.ns] = [inn.ns, inn.st];
+        break;
+      case 'ball':
+        applyBall(s, inn, toBall(e.payload, inn, pos, fail));
+        break;
+      default:
+        fail(`the engine has no rule for a '${e.kind}' event`);
+    }
+  }
+  if (moving !== null) throw new MatchDataError(cfg.id, live[live.length - 1].seq, LOST);
+  return s;
+}
+
+type Pos = (key: TeamKey, id: string) => number;
+function toBall(p: BallPayload, inn: Innings, pos: Pos, fail: (why: string) => never): Ball {
+  const b: Ball = {
+    r: p.runs, x: p.extra === 'none' ? null : p.extra, boundary: p.boundary, w: null,
+    st: pos(inn.bat, p.striker), ns: pos(inn.bat, p.nonStriker), bw: pos(inn.bowl, p.bowler),
+  };
+  if (b.st === b.ns) fail('the striker and the non-striker are the same player');
+  if (b.st !== inn.st || b.ns !== inn.ns) fail('its batters are not the batters at the crease');
+  if (b.bw !== inn.bw) fail('its bowler is not the bowler of this over');
+  if (p.wicket) {
+    const who = pos(inn.bat, p.wicket.playerOut);
+    if (who !== b.st && who !== b.ns) fail('the player who is out is not at the crease');
+    b.w = { t: p.wicket.type, who, fielder: p.wicket.fielder === undefined ? null : pos(inn.bowl, p.wicket.fielder) };
+  }
+  return b;
+}
+
+/** Adds one ball: score, strike, end of over, end of innings and result. */
+function applyBall(s: State, inn: Innings, b: Ball) {
+  inn.ev.push(b);
+  inn.tot += added(b);
+  if (isLegal(b)) inn.legal++;
+  if (b.r % 2) [inn.st, inn.ns] = [inn.ns, inn.st];
+  if (b.w) {
+    inn.wk++;
+    if (inn.st === b.w.who) inn.st = null; else inn.ns = null;
+  }
+  if (isLegal(b) && inn.legal % 6 === 0) {
+    [inn.st, inn.ns] = [inn.ns, inn.st];
+    inn.bw = null;
+  }
+  const chasing = s.inn.length === 2;
+  const allOut = inn.wk >= s.cfg.teams[inn.bat].xi.length - 1;
+  if (!allOut && inn.legal < s.cfg.overs * 6 && !(chasing && inn.tot >= target(s))) return;
+  inn.closed = true;
+  if (chasing) s.result = winOrTie(s);
+  else s.inn.push(newInnings(inn.bowl));
+}
+
+const emptyOver = (): Over => ({ b: [], r: 0, br: 0, w: 0, bw: null });
+
+/** All figures of innings k (0 = first). */
+export function calc(s: State, k: number): InningsCalc {
+  const inn = s.inn[k];
+  if (!inn) throw new Error(`Innings ${k + 1} does not exist`);
+  const bat = s.cfg.teams[inn.bat].xi, bowl = s.cfg.teams[inn.bowl].xi, keeper = s.cfg.teams[inn.bowl].keeper;
+  const B: BatStat[] = bat.map((p) => ({ id: p.id, n: p.name, r: 0, b: 0, f: 0, s: 0, out: null, in: false }));
+  const W: BowlStat[] = bowl.map((p) => ({ id: p.id, n: p.name, bl: 0, r: 0, w: 0, m: 0 }));
+  const ext: Record<Extra, number> = { wd: 0, nb: 0, b: 0, lb: 0 };
+  const overs: Over[] = [], log: LogLine[] = [], fow: Fow[] = [], order: number[] = [];
+  let tot = 0, wk = 0, legal = 0, pr = 0, prb = 0, cur = emptyOver();
+  const see = (i: number | null) => { if (i !== null && !B[i].in) { B[i].in = true; order.push(i); } };
+
+  for (const e of inn.ev) {
+    see(e.st); see(e.ns);
+    const w = W[e.bw], bt = B[e.st], add = added(e), ok = isLegal(e), bye = e.x === 'b' || e.x === 'lb';
+    const ball = `${Math.floor(legal / 6)}.${(legal % 6) + 1}`;
+    tot += add; pr += add; cur.r += add;
+    if (e.x === 'wd') ext.wd += add;
+    else {
+      bt.b++; prb++;
+      if (e.x === 'nb') ext.nb++;
+      if (bye) ext[e.x as 'b' | 'lb'] += e.r;
+      else {
+        bt.r += e.r;
+        if (e.boundary && e.r === 4) bt.f++;
+        if (e.boundary && e.r === 6) bt.s++;
+      }
+    }
+    if (!bye) { w.r += add; cur.br += add; }
+    if (ok) { legal++; w.bl++; }
+    if (e.w) {
+      const f = e.w.fielder === null ? null : bowl[e.w.fielder];
+      wk++; cur.w++;
+      B[e.w.who].out = { t: e.w.t, bw: w.n, fielder: f && f.name, byKeeper: f !== null && f.id === keeper };
+      if (e.w.t !== 'run_out') w.w++;
+      fow.push({ wk, tot, n: B[e.w.who].n, ov: ovs(legal) });
+      pr = 0; prb = 0;
+    }
+    cur.b.push(e); cur.bw = e.bw;
+    log.push({ e, ball, bwn: w.n, btn: bt.n, outn: e.w ? B[e.w.who].n : '' });
+    if (ok && legal % 6 === 0) {
+      if (cur.br === 0) w.m++;
+      overs.push(cur); cur = emptyOver();
+    }
+  }
+  see(inn.st); see(inn.ns);
+  return { B, W, ext, overs, cur, log, fow, order, tot, wk, legal, pr, prb };
+}
+
+/** Scorecard text of how a batter got out. Without a stored fielder it stays as in version 1. */
+export function dismissal(o: Out | null): string {
+  if (!o) return 'not out';
+  const f = o.fielder && `${o.byKeeper ? '†' : ''}${o.fielder}`;
+  switch (o.t) {
+    case 'bowled': return `b ${o.bw}`;
+    case 'caught': return f ? `c ${f} b ${o.bw}` : `ct b ${o.bw}`;
+    case 'caught_and_bowled': return `c & b ${o.bw}`;
+    case 'lbw': return `lbw b ${o.bw}`;
+    case 'stumped': return f ? `st ${f} b ${o.bw}` : `st b ${o.bw}`;
+    case 'hit_wicket': return `hit wkt b ${o.bw}`;
+    case 'run_out': return f ? `run out (${f})` : 'run out';
+  }
+}

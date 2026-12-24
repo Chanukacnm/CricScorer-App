@@ -29,3 +29,7 @@ export type MatchStatus = (typeof S.MATCH_STATUSES)[number];
 export type TossDecision = (typeof S.TOSS_DECISIONS)[number];
 export type ExtraKind = (typeof S.EXTRAS)[number];
 export type Dismissal = (typeof S.DISMISSALS)[number];
+
+type DraftOf<E> = E extends MatchEvent ? Pick<E, 'innings' | 'kind' | 'payload'> : never;
+/** An event before it is stored: the data layer adds id, match, order and times. */
+export type EventDraft = DraftOf<MatchEvent>;

@@ -1,36 +1,34 @@
-# Proposal: Match scoring v2
+# Proposal: Scoring engine v2
 
-**Created:** 2026-12-24
-**Status:** ✅ Approved
+**Created:** 2026-12-24, narrowed 2026-12-25
+**Status:** ✅ Approved (2026-12-25, whole M2 plan)
 
 ## Problem
 
-The scorer handles only the basic match. It has no toss, playing XI, fielder names, retirements, penalty runs, overs reduction or super over.
+The scoring engine works with player positions in a list and knows only the basic match. It cannot hold a fielder, a run out of the non-striker on a wide, or a 4 that was all run.
 
 ## Proposed Solution
 
-Milestone M2 of the platform plan. It is item 5 of "Proposed Solution" in `001-full-cricket-platform/proposal.md`, with no change in features. The requirements and criteria are in `spec.md`.
+Write a new engine in `lib/domain/engine.ts` that replays the stored match events with player ids. It gives its figures in the same shape as the old engine, so the screens can move to it in the next PR with small edits. No screen changes here.
+
+Part of milestone M2 (item 5 of "Proposed Solution" in `001-full-cricket-platform/proposal.md`). M2 is split into 9 changes, one small PR each: 002 and 006 to 013.
 
 ## Scope
 
 ### In Scope
-- FR-8 New match wizard
-- FR-9 Playing XI
-- FR-10 Toss
-- FR-11 Scoring keeps all current behaviour (runs 0–7, wide, no ball, bye, leg bye, six wicket types, undo, swap strike, change bowler, strike rotation, end of over, bowler quota, innings end, result) and adds
-- FR-12 Overs reduction
-- FR-13 Super over
-- FR-14 Match result also supports no result / abandoned, entered by the scorer, with a reason
-- FR-15 Match list
-- FR-16 Shareable scorecard
+- New engine: replay, figures, new events for each action, undo
+- Fielders, caught and bowled, run out at either end on any delivery, boundary flag
+- A comparison test: old and new engine must agree on every stored match
 
 ### Out of Scope
-- The other milestones, and everything listed as out of scope in 001.
+- The other M2 changes, and everything listed as out of scope in 001.
 
 ## Impact
 
 - **Size:** architectural
-- **Depends on:** change 001 merged, deployed and checked on the live site.
-- **Pull requests:** planned as smaller PRs, so each one stays near the 400-line cap. `/specclaw:plan` must split the task list for this before the build.
+- **Estimated production lines:** about 350 (cap 400)
+- **Depends on:** 001 merged and deployed (done, see `m1-live-check.md`)
 
-**Decisions:** approved by the user on 2026-12-20 as part of 001. On 2026-12-24 the user chose to split 001 into one change per milestone. The decisions in the 001 proposal still apply.
+## Open Questions
+
+None. Choices made in the plan are listed in `002-match-scoring-v2/design.md`.

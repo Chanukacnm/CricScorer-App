@@ -2,18 +2,19 @@
 
 **Change:** 002-match-scoring-v2
 **Started:** 2026-12-24
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-25
 
 ## Progress
 
 | Phase | Status | Notes |
 |-------|--------|-------|
 | Proposal | ✅ Approved |  |
-| Spec | - | - |
-| Design | - | - |
-| Tasks | - | - |
+| Spec | ✅ Done |  |
+| Design | ✅ Done |  |
+| Tasks | ✅ Done |  |
 | Build | - | - |
-| Verify | - | - |
+| Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/3 |
 
 ## Task Progress
 

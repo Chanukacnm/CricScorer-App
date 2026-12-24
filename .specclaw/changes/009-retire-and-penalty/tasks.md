@@ -1,0 +1,38 @@
+# Tasks: Retired batters and penalty runs
+
+**Change:** 009-retire-and-penalty
+**Created:** 2026-12-25
+**Total Tasks:** 2
+
+## Summary
+
+One PR of about 280 production lines (cap 400). Starts after: 008. Every task carries its own tests.
+
+## Tasks
+
+### Wave 1
+
+- [ ] `T41` — Engine rules for retirements, penalty runs and end of innings (AC-14, AC-15, AC-76, AC-77)
+  - Files: lib/domain/engine.ts, lib/domain/engine.test.ts, lib/domain/actions.ts, lib/domain/actions.test.ts, lib/domain/schemas.ts
+  - Estimate: medium
+  - Kind: backend
+  - Lines: about 140 production lines
+  - Context: 38400
+
+- [ ] `T42` — Match menu with Retire batter and Penalty runs, batter list with returning batters, scorecard lines (AC-14, AC-15 menu part)
+  - Files: components/scoring/MatchMenu.tsx, components/scoring/Pad.tsx, components/scoring/Scorecard.tsx, app/globals.css, e2e/match-menu.spec.ts
+  - Estimate: medium
+  - Kind: frontend
+  - Lines: about 140 production lines
+  - Context: 44400
+  - Depends: T41
+
+---
+
+## Legend
+
+- `[ ]` Pending
+- `[~]` In Progress
+- `[x]` Complete
+- `[!]` Failed
+- `[>]` Deferred
