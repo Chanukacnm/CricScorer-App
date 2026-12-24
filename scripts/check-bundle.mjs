@@ -7,7 +7,7 @@ const ROOT = process.cwd();
 const STATIC_DIR = join(ROOT, '.next', 'static');
 const TEXT_EXT = /\.(js|mjs|cjs|css|json|html|txt|map)$/i;
 const JWT = /eyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]*/g;
-const NAMES = ['service_role', 'SUPABASE_SERVICE_ROLE'];
+const NAMES = ['service_role', 'SUPABASE_SERVICE_ROLE', 'sb_secret_', 'postgres://', 'postgresql://'];
 
 if (!existsSync(STATIC_DIR)) {
   console.error('check-bundle: .next/static not found. Run `npm run build` first.');
@@ -51,4 +51,4 @@ if (findings.length > 0) {
   console.error('Read the service-role key only in server-only modules, never with NEXT_PUBLIC_.');
   process.exit(1);
 }
-console.log(`check-bundle: OK (${scanned} files in .next/static, no service-role key or name).`);
+console.log(`check-bundle: OK (${scanned} files in .next/static, no secret key or name).`);

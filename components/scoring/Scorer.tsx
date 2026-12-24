@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { addBall, cardText, pl, undo, type Extra, type Match, type WicketType } from '@/lib/scoring';
-import { syncLegacyMatch } from '@/lib/db/legacy';
+import type { StoredMatch } from '@/lib/db/legacy';
+import { MatchSaver } from '@/lib/db/matchSaver';
 import Board from './Board';
 import Pad from './Pad';
 import Side from './Side';
@@ -19,24 +20,41 @@ const TABS: [Tab, string][] = [['live', 'Live'], ['card', 'Scorecard'], ['overs'
 /**
  * Scores one match. `stored` is the match rebuilt from IndexedDB. Every
  * action runs the old engine on a copy, shows the result at once, and saves
- * it with syncLegacyMatch (one save at a time, in order).
+ * it with MatchSaver (one save at a time, in order). Until a save is
+ * finished the screen says so, and the browser asks before the page closes.
  */
-export default function Scorer({ matchId, stored }: { matchId: string; stored: Match }) {
-  const [s, setS] = useState<UI>(() => ({ m: stored, x: null, wk: null, tab: 'live', err: null }));
+export default function Scorer({ matchId, stored }: { matchId: string; stored: StoredMatch }) {
+  const [s, setS] = useState<UI>(() => ({ m: stored.m, x: null, wk: null, tab: 'live', err: null }));
   const [copyMsg, setCopyMsg] = useState('');
   const cur = useRef(s);
-  const latest = useRef(stored);
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const pending = useRef(0); // saves not finished yet; the screen is ahead of the database
+  const [saving, setSaving] = useState(false);
+  const saver = useRef<MatchSaver | null>(null);
 
   const commit = (next: UI) => { cur.current = next; setS(next); };
 
-  // The database changed (a save finished, or another tab scored): show it.
+  saver.current ??= new MatchSaver(matchId, stored.version, {
+    onSaving: setSaving,
+    onFailed: (m, cause) => {
+      console.error('CricScorer: could not save the match', cause);
+      const why = `The last action was not saved. ${cause instanceof Error ? cause.message : String(cause)}`;
+      commit({
+        ...cur.current, m: m ?? cur.current.m, x: null, wk: null,
+        err: m ? why : `${why} The stored score could not be read again. Reload the page before you continue.`,
+      });
+    },
+  });
+
+  // The database changed (another tab scored): show it.
   useEffect(() => {
-    latest.current = stored;
-    if (pending.current > 0) return;
-    commit({ ...cur.current, m: stored });
-  }, [stored]);
+    if (saver.current!.accept(stored)) commit({ ...cur.current, m: stored.m, x: null, wk: null });
+  }, [stored, saving]);
+
+  useEffect(() => {
+    if (!saving) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [saving]);
 
   // Each change works on a copy, so React state is never mutated in place.
   const update: Update = fn => {
@@ -51,14 +69,7 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: M
     }
     commit(next);
     if (JSON.stringify(next.m) === JSON.stringify(prev.m)) return;
-    pending.current++;
-    queue.current = queue.current
-      .then(() => syncLegacyMatch(matchId, next.m))
-      .catch(e => {
-        console.error('CricScorer: could not save the match', e);
-        commit({ ...cur.current, m: latest.current, x: null, wk: null, err: `The last action could not be saved: ${e instanceof Error ? e.message : String(e)}` });
-      })
-      .then(() => { pending.current--; });
+    void saver.current!.save(next.m);
   };
 
   // Keyboard shortcuts on the Live tab: 0-6 runs, w wicket, u undo.
@@ -89,6 +100,7 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: M
         <div className="wrap">
           <p className="meta">
             {T.A.name} v {T.B.name} · {pl(s.m.cfg.overs, 'over')} a side{s.m.sample ? ' · sample match' : ''}
+            {saving && <span className="saving" role="status"> · Saving…</span>}
           </p>
           <Board m={s.m} />
           <nav className="tabs" role="tablist" aria-label="Views">

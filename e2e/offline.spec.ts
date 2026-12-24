@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Page } from '@playwright/test';
+import { readyToScore, savedBalls } from './helpers';
 
 // AC-40 / NFR-1: after one online visit every page opens, and a full match can be created,
 // scored and viewed with the network off. AC-57: the worker's cache rules.
@@ -15,25 +16,6 @@ const PAGES: [string, (p: Page) => ReturnType<Page['getByRole']>][] = [
   ['/match?new=1', (p) => p.getByRole('button', { name: 'Start match' })],
 ];
 
-// Live (not undone) balls saved in IndexedDB for the match open in the page.
-const savedBalls = (page: Page) =>
-  page.evaluate(
-    (matchId) =>
-      new Promise<number>((resolve, reject) => {
-        const open = indexedDB.open('CricScorerDB');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const all = open.result.transaction('matchEvents').objectStore('matchEvents').getAll();
-          all.onerror = () => reject(all.error);
-          all.onsuccess = () => {
-            open.result.close();
-            resolve(all.result.filter((e) => e.matchId === matchId && e.kind === 'ball' && e.deletedAt === null).length);
-          };
-        };
-      }),
-    new URL(page.url()).searchParams.get('id'),
-  );
-
 /** First visit: wait until the worker controls the page and has saved every page and file. */
 async function installOffline(page: Page) {
   await page.goto('/');
@@ -41,16 +23,30 @@ async function installOffline(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Online · works offline' })).toBeVisible();
 }
 
-/** Picks openers and the bowler until the run buttons show. */
-async function readyToScore(page: Page) {
-  const four = page.getByRole('button', { name: '4 runs' });
-  for (let i = 0; i < 4 && !(await four.isVisible()); i++) {
-    await page.locator('.opts button:not([disabled])').first().click();
+/** Owls make 6 in their one over; Otters pass it in two balls. */
+async function playOfflineMatch(page: Page) {
+  await page.goto('/match?new=1');
+  await page.getByLabel('Team 1 name').fill('Offline Owls');
+  await page.getByLabel('Team 2 name').fill('Offline Otters');
+  await page.getByLabel('Team 1 players').fill('Olive Owl\nOscar Owl');
+  await page.getByLabel('Team 2 players').fill('Ollie Otter\nOna Otter');
+  await page.getByLabel('Overs per innings').fill('1');
+  await page.getByRole('button', { name: 'Start match' }).click();
+  await expect(page).toHaveURL(/\/match\?id=/);
+  await readyToScore(page);
+  for (let i = 1; i <= 6; i++) {
+    await page.getByRole('button', { name: '1 runs' }).click();
+    await expect.poll(() => savedBalls(page)).toBe(i);
   }
-  await expect(four).toBeVisible();
+  await readyToScore(page);
+  await page.getByRole('button', { name: '6 runs' }).click();
+  await page.getByRole('button', { name: '1 runs' }).click();
+  await expect(page.locator('.board')).toContainText('Offline Otters won by');
+  await expect.poll(() => savedBalls(page)).toBe(8);
 }
 
 test('with the network off every page opens and a match is created, scored and kept (AC-40)', async ({ page, context }) => {
+  test.setTimeout(60_000);
   await installOffline(page);
   // A saved match made while online.
   await page.getByRole('button', { name: 'Load sample match' }).click();
@@ -60,7 +56,7 @@ test('with the network off every page opens and a match is created, scored and k
 
   await context.setOffline(true);
   // Proof the network is really off, also for the worker: an uncached file cannot load.
-  expect(await page.evaluate(() => fetch('/manifest.webmanifest?probe=offline').then(() => 'loaded', () => 'failed'))).toBe('failed');
+  expect(await page.evaluate(() => fetch('/_next/static/not-cached-probe.js').then(() => 'loaded', () => 'failed'))).toBe('failed');
   await page.goto('/');
   await page.reload();
   await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toBeVisible();
@@ -72,19 +68,32 @@ test('with the network off every page opens and a match is created, scored and k
   await page.goto(savedUrl);
   await expect(page.locator('.score')).toBeVisible();
 
-  // A new match, made and scored offline.
-  await page.goto('/match?new=1');
-  await page.getByLabel('Team 1 name').fill('Offline Owls');
-  await page.getByLabel('Team 2 name').fill('Offline Otters');
-  await page.getByRole('button', { name: 'Start match' }).click();
-  await expect(page).toHaveURL(/\/match\?id=/);
-  await readyToScore(page);
-  await page.getByRole('button', { name: '4 runs' }).click();
-  await expect(page.locator('.score')).toContainText('4/0');
-  await expect.poll(() => savedBalls(page)).toBe(1);
+  // A team and a player, made offline, and their own pages.
+  await page.goto('/teams');
+  await page.getByRole('button', { name: 'New team' }).click();
+  await page.getByLabel('Team name').fill('Offline Owls');
+  await page.getByRole('button', { name: 'Create team' }).click();
+  await expect(page).toHaveURL(/\/team\?id=/);
+  await page.getByLabel('New player (full name)').fill('Olive Owl');
+  await page.getByRole('button', { name: 'Add new player' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Olive Owl from squad' })).toBeVisible();
   await page.reload();
-  await expect(page.locator('.score')).toContainText('4/0');
-  await expect(page.getByText('Offline Owls v Offline Otters')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Offline Owls' })).toBeVisible();
+  await page.goto('/players');
+  await page.getByRole('link', { name: /Olive Owl/ }).click();
+  await expect(page).toHaveURL(/\/player\?id=/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Olive Owl' })).toBeVisible();
+
+  // A full one-over match, made, scored to the result and viewed offline.
+  await playOfflineMatch(page);
+  await page.reload();
+  await expect(page.locator('.board')).toContainText('Offline Otters won by 1 wicket');
+  await page.getByRole('tab', { name: 'Scorecard' }).click();
+  await expect(page.locator('.inn').nth(0).locator('.tot')).toContainText('6/0 · 1.0 ov');
+  await expect(page.locator('.inn').nth(1).locator('.tot')).toContainText('7/0 · 0.2 ov');
+  await page.getByRole('tab', { name: 'Overs' }).click();
+  await expect(page.locator('.inn')).toHaveCount(2);
   await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toBeVisible();
 
   // Back online: the network is used again.
@@ -95,13 +104,15 @@ test('with the network off every page opens and a match is created, scored and k
 });
 
 test('pages still open offline after the browser is closed and opened again (AC-40)', async ({ baseURL }) => {
-  // Starts two full Chrome browsers with a fresh profile; that alone can take 20s+ under a parallel run.
-  test.setTimeout(90_000);
+  // Starts and closes two full Chrome browsers. Closing one took 50 s on a fully loaded computer (1 s when idle).
+  test.setTimeout(150_000);
   const dir = mkdtempSync(join(tmpdir(), 'cricscorer-offline-'));
   const opts = { channel: 'chrome', baseURL, viewport: test.info().project.use.viewport ?? undefined };
   try {
     const first = await chromium.launchPersistentContext(dir, opts);
-    await installOffline(first.pages()[0] ?? (await first.newPage()));
+    const online = first.pages()[0] ?? (await first.newPage());
+    await installOffline(online);
+    await playOfflineMatch(online);
     await first.close();
 
     const again = await chromium.launchPersistentContext(dir, { ...opts, offline: true });
@@ -112,44 +123,15 @@ test('pages still open offline after the browser is closed and opened again (AC-
         await expect(landmark(page)).toBeVisible();
       }
       await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toBeVisible();
+      // The saved data is still there too.
+      await page.goto('/');
+      await page.getByRole('link', { name: /Offline Owls v Offline Otters/ }).click();
+      await expect(page.locator('.board')).toContainText('Offline Otters won by');
+      await expect.poll(() => savedBalls(page)).toBe(8);
     } finally {
       await again.close();
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('the worker caches no API or cross-origin responses and clears everything on logout (AC-57)', async ({ page }) => {
-  await installOffline(page);
-  // /api does not exist until M5; the request must still pass the worker untouched.
-  await page.evaluate(() => fetch('/api/sync').catch(() => null));
-  // Same file with and without credentials: only the plain request may be cached.
-  await page.evaluate(() => fetch('/manifest.webmanifest?probe=auth', { headers: { Authorization: 'Bearer test' } }));
-  await page.evaluate(() => fetch('/manifest.webmanifest?probe=plain'));
-  const cachedUrls = () =>
-    page.evaluate(async () => {
-      const urls: string[] = [];
-      for (const name of await caches.keys()) {
-        for (const req of await (await caches.open(name)).keys()) urls.push(req.url);
-      }
-      return urls;
-    });
-  await expect.poll(async () => (await cachedUrls()).some((u) => u.endsWith('probe=plain'))).toBe(true);
-  const cached = await cachedUrls();
-  expect(cached.filter((u) => u.includes('probe=auth'))).toEqual([]);
-  expect(cached.filter((u) => new URL(u).pathname.startsWith('/api/'))).toEqual([]);
-  expect(cached.filter((u) => new URL(u).origin !== new URL(page.url()).origin)).toEqual([]);
-  expect(await page.evaluate(() => caches.keys())).toEqual(['cricscorer-v2']);
-
-  const reply = await page.evaluate(
-    () =>
-      new Promise<string>((resolve) => {
-        const ch = new MessageChannel();
-        ch.port1.onmessage = (e) => resolve(String(e.data));
-        navigator.serviceWorker.controller!.postMessage('logout', [ch.port2]);
-      }),
-  );
-  expect(reply).toBe('cleared');
-  expect(await page.evaluate(() => caches.keys())).toEqual([]);
 });

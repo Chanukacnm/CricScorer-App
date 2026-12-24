@@ -2,9 +2,6 @@
 
 import { useEffect, useState } from 'react';
 
-// Must match CACHE in public/sw.js.
-const CACHE = 'cricscorer-v2';
-
 /**
  * Registers the service worker (production only) and shows whether the app
  * is online, and whether it is ready to work offline.
@@ -20,20 +17,17 @@ export default function OfflineStatus() {
     window.addEventListener('offline', off);
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js')
-        .then(() => navigator.serviceWorker.ready)
-        .then(async () => {
-          // The first visit loads its scripts before the worker is active,
-          // so copy what this page already loaded into the offline cache.
-          const urls = performance.getEntriesByType('resource')
-            .map(e => e.name)
-            .filter(u => new URL(u).origin === location.origin && new URL(u).pathname.startsWith('/_next/static/'));
-          const cache = await caches.open(CACHE);
-          await Promise.all([...new Set(['/', ...urls])].map(u => cache.add(u).catch(err => {
-            console.error(`CricScorer: could not cache ${u} for offline use`, err);
-          })));
-          setReady(true);
+      // The build id is part of the address, so each deploy installs its own worker and cache.
+      navigator.serviceWorker.register(`/sw.js?v=${process.env.NEXT_PUBLIC_BUILD_ID}`)
+        .then(reg => {
+          const worker = reg.installing;
+          worker?.addEventListener('statechange', () => {
+            if (worker.state === 'redundant') console.error('CricScorer: this version could not be saved for offline use');
+          });
+          // A worker becomes active only after it has saved every page.
+          return navigator.serviceWorker.ready;
         })
+        .then(() => setReady(true))
         .catch(err => console.error('CricScorer: offline mode could not be set up', err));
     }
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };

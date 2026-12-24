@@ -1,27 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { calc, dismissal, ovs, sampleMatch } from '../lib/domain/scoring';
+import { savedBalls } from './helpers';
 
 const noSideScroll = (page: Page) =>
   page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth);
-
-// Live (not undone) balls saved in IndexedDB for the match open in the page. The scorer shows a
-// ball at once and saves it a moment later, so a test must wait for this before reloading.
-const savedBalls = (page: Page) =>
-  page.evaluate(
-    (matchId) =>
-      new Promise<number>((resolve, reject) => {
-        const open = indexedDB.open('CricScorerDB');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const all = open.result.transaction('matchEvents').objectStore('matchEvents').getAll();
-          all.onerror = () => reject(all.error);
-          all.onsuccess = () => {
-            open.result.close();
-            resolve(all.result.filter((e) => e.matchId === matchId && e.kind === 'ball' && e.deletedAt === null).length);
-          };
-        };
-      }),
-    new URL(page.url()).searchParams.get('id'),
-  );
 
 // The smallest match the old (cricscorer.v1) version could save: overs 1, two players a side, no balls.
 const legacyValue = JSON.stringify({
@@ -106,6 +88,64 @@ test('a corrupt cricscorer.v1 value shows the banner and is kept', async ({ page
   await page.addInitScript(() => localStorage.setItem('cricscorer.v1', '{not json'));
   await page.goto('/');
   const banner = page.locator('.errbar');
-  await expect(banner).toContainText('Your old match was kept and not changed.');
+  await expect(banner).toContainText('It was kept unchanged.');
   expect(await page.evaluate(() => localStorage.getItem('cricscorer.v1'))).toBe('{not json');
 });
+
+const seedOld = (page: Page, m: unknown) =>
+  page.addInitScript((v) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('cricscorer.v1', v);
+  }, JSON.stringify({ m, x: null, wk: null, tab: 'live', draft: { tA: 'A', tB: 'B', pA: '', pB: '', ov: '10', first: 'A' }, err: null }));
+
+test('an old half-played match shows the same score, scorecard and overs after the move (AC-2)', async ({ page }) => {
+  const m = sampleMatch();
+  await seedOld(page, m);
+  await page.goto('/');
+  await page.getByRole('link', { name: /Harbour Hawks v Ridge Rovers/ }).click();
+  const now = calc(m, 1);
+  await expect(page.locator('.score')).toContainText(`${now.tot}/${now.wk}`);
+  await expect(page.locator('.score')).toContainText(`${ovs(now.legal)} of ${m.cfg.overs} ov`);
+
+  await page.getByRole('tab', { name: 'Scorecard' }).click();
+  for (const k of [0, 1]) {
+    const c = calc(m, k), inn = page.locator('.inn').nth(k);
+    const rows = await inn.locator('table.stack tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].slice(0, 4).map((td) => td.textContent)));
+    expect(rows).toEqual(c.order.map((i) => [c.B[i].n, dismissal(c.B[i].out), String(c.B[i].r), String(c.B[i].b)]));
+    const bowl = await inn.locator('table').nth(1).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.children].slice(0, 5).map((td) => td.textContent)));
+    expect(bowl).toEqual(c.W.filter((w) => w.bl || w.r).map((w) => [w.n, ovs(w.bl), String(w.m), String(w.r), String(w.w)]));
+  }
+
+  await page.getByRole('tab', { name: 'Overs' }).click();
+  for (const k of [0, 1]) {
+    const c = calc(m, k), all = c.cur.b.length ? [...c.overs, c.cur] : c.overs;
+    expect(await page.locator('.inn').nth(k).locator('.bar span').allTextContents()).toEqual(all.map((o) => String(o.r)));
+  }
+});
+
+test('an old match that cannot be moved is kept and its scorecard can be read', async ({ page }) => {
+  const m = sampleMatch();
+  m.cfg.teams.B.pl.push('P12', 'P13', 'P14', 'P15', 'P16');
+  await seedOld(page, m);
+  await page.goto('/');
+  await page.getByText('Show the old match scorecard').click();
+  const c = calc(m, 0);
+  await expect(page.locator('.oldcard')).toContainText(`Harbour Hawks ${c.tot}/${c.wk}`);
+  expect(await noSideScroll(page)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('cricscorer.v1') !== null)).toBe(true);
+});
+
+for (const [name, block] of [
+  ['is missing', () => Object.defineProperty(window, 'indexedDB', { value: undefined })],
+  ['refuses to open', () => { IDBFactory.prototype.open = () => { throw new DOMException('blocked', 'SecurityError'); }; }],
+] as const) {
+  test(`a clear message shows when browser storage ${name}`, async ({ page }) => {
+    await page.addInitScript(block);
+    for (const path of ['/', '/teams', '/match?id=00000000-0000-4000-8000-000000000000']) {
+      await page.goto(path);
+      await expect(page.getByRole('alert').filter({ hasText: 'data cannot be saved' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    }
+  });
+}

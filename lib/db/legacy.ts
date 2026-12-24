@@ -8,6 +8,7 @@
 // score value is ever defaulted. All rows are written in ONE Dexie
 // transaction, and the key is renamed only after that transaction commits.
 
+import Dexie from 'dexie';
 import { z } from 'zod';
 import {
   calc,
@@ -30,9 +31,20 @@ export const MIGRATED_KEY = 'cricscorer.v1.migrated';
 const META_KEY = 'legacyMigration.cricscorer.v1';
 
 export class LegacyMigrationError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  /** The old match, when it could be read but not moved, so the UI can still show its scorecard. */
+  readonly match: LegacyMatch | null;
+  constructor(message: string, options?: { cause?: unknown; match?: LegacyMatch }) {
     super(message, options);
     this.name = 'LegacyMigrationError';
+    this.match = options?.match ?? null;
+  }
+}
+
+/** The stored match changed (another tab scored) after this screen last read it. */
+export class StaleMatchError extends Error {
+  constructor() {
+    super('This match was also scored in another tab or window. The latest score is shown now.');
+    this.name = 'StaleMatchError';
   }
 }
 
@@ -44,10 +56,12 @@ const KEYS = ['A', 'B'] as const;
 const EXTRAS = ['wd', 'nb', 'b', 'lb'] as const;
 const idx = z.int().min(0);
 
+// Names may be longer or shorter here than the shared schemas allow: the old form had
+// no limits. Such a match is not moved, but it is readable, so it can still be shown.
 const legacyTeam = z.strictObject({
-  name: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(500),
   pl: z
-    .array(z.string().trim().min(1).max(60))
+    .array(z.string().trim().min(1).max(500))
     .min(2)
     .refine((a) => new Set(a).size === a.length, 'Player names must be different within a team'),
 });
@@ -291,19 +305,21 @@ export async function migrateLegacy(storage: LegacyStorage = localStorage): Prom
   if (raw === null) return null;
   const db = getDb();
 
+  const m = parseLegacy(raw);
+  // Only the match counts: the old app also saved the open tab and the form text here.
+  const content = JSON.stringify(m);
   const movedAs = (row: { value: unknown } | undefined) => {
-    const v = row?.value as { matchId: string; raw: string } | undefined;
-    return v?.raw === raw ? v.matchId : null;
+    const v = row?.value as { matchId: string; content: string } | undefined;
+    return v?.content === content ? v.matchId : null;
   };
-  // The same value was written before but the rename failed: only finish the rename.
-  // A different value (an old tab kept scoring) is new data and is moved as another match.
+  // The same match was written before but the rename failed: only finish the rename.
+  // A different match (an old tab kept scoring) is new data and is moved too.
   const before = movedAs(await db.meta.get(META_KEY));
   if (before) {
     rename(storage, raw);
     return before;
   }
 
-  const m = parseLegacy(raw);
   const plan = planEvents(m);
   let matchId: string;
   try {
@@ -315,12 +331,12 @@ export async function migrateLegacy(storage: LegacyStorage = localStorage): Prom
         const other = movedAs(await db.meta.get(META_KEY));
         if (other) return other;
         const match = await insertLegacy(m, plan);
-        await db.meta.put({ key: META_KEY, value: { matchId: match.id, raw, at: new Date().toISOString() } });
+        await db.meta.put({ key: META_KEY, value: { matchId: match.id, content, at: new Date().toISOString() } });
         return match.id;
       },
     );
   } catch (err) {
-    throw new LegacyMigrationError(`Your saved match from the old version could not be moved, so it was kept unchanged. (${err instanceof Error ? err.message : String(err)})`, { cause: err });
+    throw new LegacyMigrationError(`Your saved match from the old version could not be moved, so it was kept unchanged. (${err instanceof Error ? err.message : String(err)})`, { cause: err, match: m });
   }
   rename(storage, raw);
   return matchId;
@@ -450,6 +466,33 @@ export function toLegacyMatch(match: Match, events: MatchEvent[], teams: Team[],
 
 // ---- live scoring helpers -------------------------------------------------
 
+/**
+ * Counts every change to a match's events: each append adds a row and each undo marks one
+ * row, and rows are never removed. So the number only grows, and any change gives a new one.
+ */
+async function matchVersion(matchId: string): Promise<number> {
+  const rows = await getDb().matchEvents.where('[matchId+seq]').between([matchId, Dexie.minKey], [matchId, Dexie.maxKey]).toArray();
+  return rows.length + rows.filter((r) => r.deletedAt !== null).length;
+}
+
+export interface StoredMatch { m: LegacyMatch; version: number }
+
+/** Reads a match with its events, teams and players in one transaction. Null when it does not exist or was removed. */
+export async function loadLegacyMatch(matchId: string): Promise<StoredMatch | null> {
+  const db = getDb();
+  return db.transaction('r', [db.matches, db.matchEvents, db.teams, db.players], async () => {
+    const match = await get('matches', matchId);
+    if (!match || match.deletedAt !== null) return null;
+    const [events, teams, players, version] = await Promise.all([
+      listEvents(matchId),
+      db.teams.bulkGet([match.teamA, match.teamB]),
+      db.players.bulkGet([...match.xiA, ...match.xiB]),
+      matchVersion(matchId),
+    ]);
+    return { m: toLegacyMatch(match, events, teams.filter((t) => !!t), players.filter((p) => !!p)), version };
+  });
+}
+
 const MATCH_TABLES = () => {
   const db = getDb();
   return [db.teams, db.players, db.squadMembers, db.matches, db.matchEvents, db.outbox];
@@ -472,11 +515,14 @@ const eventKey = (e: { innings: number; kind: string; payload: unknown }) => can
  * new ones are appended, then status and result are updated. Undo therefore
  * removes every event the undone action added (ball, swap, batter, bowler).
  * One transaction: a stopped or failed save changes nothing.
+ * `version` is the stored version `m` was made from; when another tab has saved since
+ * then, StaleMatchError is thrown and that tab's balls are kept. Returns the new version.
  */
-export async function syncLegacyMatch(matchId: string, m: LegacyMatch): Promise<void> {
-  await getDb().transaction('rw', MATCH_TABLES(), async () => {
+export async function syncLegacyMatch(matchId: string, m: LegacyMatch, version: number): Promise<number> {
+  return getDb().transaction('rw', MATCH_TABLES(), async () => {
     const match = await get('matches', matchId);
     if (!match) throw new RecordNotFoundError('matches', matchId);
+    if ((await matchVersion(matchId)) !== version) throw new StaleMatchError();
     const ids = { A: match.xiA, B: match.xiB };
     const want = planEvents(m).map((p) => toEvent(p, ids));
     const have = await listEvents(matchId);
@@ -487,5 +533,6 @@ export async function syncLegacyMatch(matchId: string, m: LegacyMatch): Promise<
     const status = m.result === null ? 'live' : 'completed';
     const result = resultOf(m, { A: match.teamA, B: match.teamB });
     if (match.status !== status || canon(match.result) !== canon(result)) await update('matches', matchId, { status, result });
+    return matchVersion(matchId);
   });
 }

@@ -4,9 +4,8 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { get, listEvents } from '@/lib/db/repo';
-import { getDb } from '@/lib/db/schema';
-import { saveLegacyMatch, toLegacyMatch } from '@/lib/db/legacy';
+import { StorageUnavailableError } from '@/lib/db/schema';
+import { loadLegacyMatch, saveLegacyMatch } from '@/lib/db/legacy';
 import { newMatch, sampleMatch } from '@/lib/scoring';
 import Scorer from '@/components/scoring/Scorer';
 import Setup, { defaultDraft, type Draft } from '@/components/Setup';
@@ -43,26 +42,20 @@ function Message({ title, text }: { title: string; text: string }) {
 function MatchView({ id }: { id: string }) {
   // One query reads the match, its events, teams and players, so they always agree.
   const data = useLiveQuery(async () => {
-    const match = await get('matches', id);
-    if (!match || match.deletedAt !== null) return null;
     try {
-      const db = getDb();
-      const [events, teams, players] = await Promise.all([
-        listEvents(id),
-        db.teams.bulkGet([match.teamA, match.teamB]),
-        db.players.bulkGet([...match.xiA, ...match.xiB]),
-      ]);
-      return { legacy: toLegacyMatch(match, events, teams.filter(t => !!t), players.filter(p => !!p)), error: null };
+      const stored = await loadLegacyMatch(id);
+      return stored && { stored, error: null };
     } catch (e) {
+      if (e instanceof StorageUnavailableError) throw e;
       console.error('CricScorer: could not open match', id, e);
-      return { legacy: null, error: e instanceof Error ? e.message : String(e) };
+      return { stored: null, error: e instanceof Error ? e.message : String(e) };
     }
   }, [id]);
 
   if (data === undefined) return <Message title="Loading match" text="Opening the match from this device." />;
   if (data === null) return <Message title="Match not found" text="This match is not on this device. It may have been removed." />;
-  if (data.error !== null || data.legacy === null) return <Message title="This match cannot be shown" text={data.error ?? 'Unknown error.'} />;
-  return <Scorer key={id} matchId={id} stored={data.legacy} />;
+  if (data.error !== null || data.stored === null) return <Message title="This match cannot be shown" text={data.error ?? 'Unknown error.'} />;
+  return <Scorer key={id} matchId={id} stored={data.stored} />;
 }
 
 function MatchPage() {

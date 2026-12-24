@@ -2,24 +2,40 @@
 
 import { useEffect, useState } from 'react';
 import { LegacyMigrationError, migrateLegacy } from '@/lib/db/legacy';
+import { openDb } from '@/lib/db/schema';
+import { cardText } from '@/lib/scoring';
 
 // One run per page load, even when React runs the effect twice in development.
-let started: Promise<string | null> | null = null;
+let started: Promise<unknown> | null = null;
 
-/** Moves the old localStorage match into IndexedDB once. Shows a banner if that fails; never falls back silently. */
+/**
+ * Opens the database and moves the old localStorage match into it once. Shows a banner if
+ * either fails; never falls back silently. An old match that can be read but not moved is
+ * still shown as a text scorecard, because no other screen can open it.
+ */
 export default function Startup() {
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
   useEffect(() => {
-    started ??= migrateLegacy(localStorage);
+    started ??= openDb().then(() => migrateLegacy(localStorage));
     started.catch(e => {
-      console.error('CricScorer: could not move the old saved match', e);
-      setErr(e instanceof LegacyMigrationError ? e.message : `The local database could not be opened. ${e instanceof Error ? e.message : String(e)}`);
+      console.error('CricScorer: start-up failed', e);
+      setErr(e);
     });
   }, []);
   if (!err) return null;
+  const old = err instanceof LegacyMigrationError ? err.match : null;
   return (
     <div className="band">
-      <p className="errbar wrap" role="alert">{err} Your old match was kept and not changed.</p>
+      <div className="errbar wrap" role="alert">
+        {err instanceof Error ? err.message : String(err)}
+        {!(err instanceof LegacyMigrationError) && ' Allow site data for this site, or use another browser. Scores cannot be saved until then.'}
+        {old && (
+          <details>
+            <summary>Show the old match scorecard</summary>
+            <pre className="oldcard">{cardText(old)}</pre>
+          </details>
+        )}
+      </div>
     </div>
   );
 }

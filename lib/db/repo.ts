@@ -211,9 +211,12 @@ export async function archive<T extends RecordTable>(table: T, id: string): Prom
 /** Links a player to a team. Returns the existing active link if there is one (pair is unique). */
 export async function addToSquad(teamId: string, playerId: string): Promise<SquadMember> {
   const db = getDb();
-  const links = await db.squadMembers.where('[teamId+playerId]').equals([teamId, playerId]).toArray();
-  const live = links.find((l) => l.deletedAt === null);
-  return live ?? create('squadMembers', { teamId, playerId });
+  // One transaction, so two fast taps cannot add the player twice.
+  return db.transaction('rw', db.squadMembers, db.outbox, async () => {
+    const links = await db.squadMembers.where('[teamId+playerId]').equals([teamId, playerId]).toArray();
+    const live = links.find((l) => l.deletedAt === null);
+    return live ?? create('squadMembers', { teamId, playerId });
+  });
 }
 
 /** Appends an event to a match with the next seq for that match. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import SearchBox from '@/components/ui/SearchBox';
 import { usePlayers, useSquad } from '@/lib/db/hooks';
 import { addToSquad, archive, create, RowValidationError } from '@/lib/db/repo';
@@ -14,6 +14,8 @@ export default function Squad({ teamId }: { teamId: string }) {
   const players = usePlayers(search);
   const [newName, setNewName] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const adding = useRef(false);
 
   const inSquad = new Set((squad ?? []).map((s) => s.player.id));
 
@@ -33,6 +35,8 @@ export default function Squad({ teamId }: { teamId: string }) {
 
   async function quickAdd(e: FormEvent) {
     e.preventDefault();
+    if (adding.current) return; // a second fast tap must not create the player twice
+    adding.current = true;
     await run(async () => {
       const p = await create('players', {
         fullName: newName.trim(),
@@ -46,6 +50,7 @@ export default function Squad({ teamId }: { teamId: string }) {
       await addToSquad(teamId, p.id);
       setNewName('');
     });
+    adding.current = false;
   }
 
   return (

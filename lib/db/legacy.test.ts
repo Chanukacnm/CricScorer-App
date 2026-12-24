@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { addBall, calc, newMatch, sampleMatch, type Match as LegacyMatch } from '../domain/scoring';
 import { deleteDb, getDb } from './schema';
 import { listActive, listEvents } from './repo';
-import { deriveShortName, LEGACY_KEY, LegacyMigrationError, migrateLegacy, MIGRATED_KEY, saveLegacyMatch, syncLegacyMatch, toLegacyMatch } from './legacy';
+import { deriveShortName, LEGACY_KEY, LegacyMigrationError, migrateLegacy, MIGRATED_KEY, loadLegacyMatch, saveLegacyMatch, StaleMatchError, syncLegacyMatch, toLegacyMatch } from './legacy';
 
 /** In-memory stand-in for window.localStorage. */
 function fakeStorage(init: Record<string, string> = {}) {
@@ -186,12 +186,54 @@ describe('syncLegacyMatch', () => {
     [inn.st, inn.ns] = [inn.ns, inn.st]; // Swap strike before any ball: undoes every event first
     const hook = (_k: unknown, row: { seq: number }) => { if (row.seq >= stored.length) throw new Error('storage full'); };
     getDb().matchEvents.hook('creating', hook);
-    await expect(syncLegacyMatch(id, m)).rejects.toThrow();
+    const { version } = (await loadLegacyMatch(id))!;
+    await expect(syncLegacyMatch(id, m, version)).rejects.toThrow();
     getDb().matchEvents.hook('creating').unsubscribe(hook);
     expect(await listEvents(id)).toEqual(stored);
     expect(await rowCounts()).toEqual(counts);
-    await syncLegacyMatch(id, m);
+    await syncLegacyMatch(id, m, version);
     expect((await rebuild(id)).inn[0]).toMatchObject({ st: inn.st, ns: inn.ns });
+  });
+});
+
+describe('two tabs on one match', () => {
+  it('refuses a save made from an older version and keeps the other tab\'s ball', async () => {
+    const id = await saveLegacyMatch(sampleMatch());
+    const tabA = (await loadLegacyMatch(id))!, tabB = (await loadLegacyMatch(id))!;
+    addBall(tabA.m, 4, null, null);
+    const after = await syncLegacyMatch(id, tabA.m, tabA.version);
+    addBall(tabB.m, 1, null, null);
+    await expect(syncLegacyMatch(id, tabB.m, tabB.version)).rejects.toBeInstanceOf(StaleMatchError);
+    const stored = (await loadLegacyMatch(id))!;
+    expect(summary(stored.m)).toEqual(summary(tabA.m));
+    expect(stored.version).toBe(after);
+  });
+
+  it('gives a new version after an undo, even when the live events look the same again', async () => {
+    const id = await saveLegacyMatch(sampleMatch());
+    const start = (await loadLegacyMatch(id))!;
+    const m = structuredClone(start.m);
+    addBall(m, 4, null, null);
+    const v1 = await syncLegacyMatch(id, m, start.version);
+    const v2 = await syncLegacyMatch(id, start.m, v1);
+    expect(start.version < v1 && v1 < v2).toBe(true);
+  });
+});
+
+describe('an old match that can be read but not moved', () => {
+  it.each([
+    ['16 players', (m: LegacyMatch) => { m.cfg.teams.B.pl.push(...['P12', 'P13', 'P14', 'P15', 'P16']); }],
+    ['a team name over 40 characters', (m: LegacyMatch) => { m.cfg.teams.A.name = 'L'.repeat(41); }],
+    ['two teams with one name', (m: LegacyMatch) => { m.cfg.teams.B.name = m.cfg.teams.A.name; }],
+  ])('gives the match back with the error: %s', async (_name, change) => {
+    const m = sampleMatch();
+    change(m);
+    const storage = fakeStorage({ [LEGACY_KEY]: uiValue(m) });
+    const err = await migrateLegacy(storage).catch((e) => e);
+    expect(err).toBeInstanceOf(LegacyMigrationError);
+    expect(err.match).toEqual(m);
+    expect(storage.map.get(LEGACY_KEY)).toBe(uiValue(m));
+    expect(await rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -200,7 +242,7 @@ describe('an old tab that keeps scoring after the move', () => {
     const m = sampleMatch();
     const storage = fakeStorage({ [LEGACY_KEY]: uiValue(m) });
     const first = await migrateLegacy(storage);
-    storage.setItem(LEGACY_KEY, uiValue(m));
+    storage.setItem(LEGACY_KEY, uiValue(m).replace('"tab":"live"', '"tab":"card"')); // only another view was opened
     expect(await migrateLegacy(storage)).toBe(first);
     m.inn[1].ev.pop();
     storage.setItem(LEGACY_KEY, uiValue(m));

@@ -7,6 +7,8 @@ const PATTERNS = [
   { name: 'JWT', re: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}/ },
   { name: 'Stripe-style secret key', re: /\bsk_(live|test)_[A-Za-z0-9]{10,}/ },
   { name: 'SUPABASE_SERVICE_ROLE_KEY with a value', re: /SUPABASE_SERVICE_ROLE_KEY\s*=\s*["']?[A-Za-z0-9._-]{8,}/ },
+  { name: 'Supabase secret key', re: /\bsb_secret_[A-Za-z0-9_-]{10,}/ },
+  { name: 'Postgres address with a password', re: /postgres(ql)?:\/\/[^\s:@/]+:(?!password@)[^\s@[<]+@/ },
 ];
 const MAX_BYTES = 5 * 1024 * 1024;
 

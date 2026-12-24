@@ -12,6 +12,10 @@ header,.matchhd{background:linear-gradient(160deg,var(--g),var(--g2));color:#fff
 header{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:14px}
 .matchhd{padding-top:12px}
 .matchhd .meta{margin:0;color:#bfe0cf;font-size:15px}
+/* Shown only when a save takes longer than usual, so it does not flash on every ball. */
+.saving{color:var(--gold,#ffd447);animation:saving 0s .3s both}
+@keyframes saving{from{visibility:hidden}to{visibility:visible}}
+.oldcard{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:10px 0 0}
 .brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .logo{display:block;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .brand h1{font-size:30px;margin:0;line-height:1;font-weight:700}

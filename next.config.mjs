@@ -28,9 +28,14 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
 ];
 
+// A new id for every build; it names the offline cache (public/sw.js). Kept in process.env so
+// build worker processes, which load this file again, get the same id.
+process.env.NEXT_PUBLIC_BUILD_ID ??= Date.now().toString(36);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.NEXT_PUBLIC_BUILD_ID },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
