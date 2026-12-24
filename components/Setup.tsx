@@ -27,6 +27,7 @@ export default function Setup({ draft, onDraft, onStart, onSample }: Props) {
     const pa = lines(draft.pA), pb = lines(draft.pB), ov = Number.parseInt(draft.ov, 10);
     let msg = '';
     if (!draft.tA.trim() || !draft.tB.trim()) msg = 'Give both teams a name.';
+    else if (draft.tA.trim().toLowerCase() === draft.tB.trim().toLowerCase()) msg = 'The two teams must have different names.';
     else if (pa.length < 2 || pb.length < 2) msg = 'Each team needs at least 2 players.';
     else if (new Set(pa).size !== pa.length || new Set(pb).size !== pb.length) msg = 'Player names must be different within a team.';
     else if (!(ov >= 1 && ov <= 50)) msg = 'Overs must be between 1 and 50.';
@@ -44,7 +45,7 @@ export default function Setup({ draft, onDraft, onStart, onSample }: Props) {
   return (
     <section>
       <h2>Start a new match</h2>
-      <p className="note">The current match is replaced. List players in batting order, one name per line.</p>
+      <p className="note">Your other matches are kept. List players in batting order, one name per line.</p>
       <form onSubmit={submit}>
         <div><label htmlFor="tA">Team 1 name</label><input autoComplete="off" {...field('tA')} /></div>
         <div><label htmlFor="tB">Team 2 name</label><input autoComplete="off" {...field('tB')} /></div>

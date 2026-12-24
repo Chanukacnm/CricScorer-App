@@ -8,7 +8,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.4;cursor:not-allowed}
 .num,h1,h2,h3{font-family:var(--head)}
-header{background:linear-gradient(160deg,var(--g),var(--g2));color:#fff;padding-top:max(18px,env(safe-area-inset-top,0px))}
+header,.matchhd{background:linear-gradient(160deg,var(--g),var(--g2));color:#fff}
+header{padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:14px}
+.matchhd{padding-top:12px}
+.matchhd .meta{margin:0;color:#bfe0cf;font-size:15px}
+/* Shown only when a save takes longer than usual, so it does not flash on every ball. */
+.saving{color:var(--gold,#ffd447);animation:saving 0s .3s both}
+@keyframes saving{from{visibility:hidden}to{visibility:visible}}
+.oldcard{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:10px 0 0}
 .brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .logo{display:block;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .brand h1{font-size:30px;margin:0;line-height:1;font-weight:700}
@@ -112,3 +119,25 @@ textarea{min-height:250px;line-height:1.45}
 @media(max-width:600px){table{font-size:13px}.runs button{min-height:68px;font-size:32px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.runs button:active{transform:none}}
+
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;text-decoration:none;color:inherit}
+a.btn.pri{color:#fff}
+.signin{margin-left:8px;color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4)}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-areas:"hd hd" "nav ct"}
+.shell>header{grid-area:hd}
+.appnav{grid-area:nav;display:flex;flex-direction:column;gap:4px;padding:16px 12px;background:var(--sf);border-right:1px solid var(--ln);min-height:calc(100vh - 80px)}
+.appnav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:600}
+.appnav a[aria-current=page]{background:var(--g);color:#fff}
+.appnav a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.content{grid-area:ct}
+@media(max-width:899px){
+.shell{display:block}
+.content{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.appnav{position:fixed;left:0;right:0;bottom:0;z-index:10;flex-direction:row;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid var(--ln);min-height:0}
+.appnav a{flex:1;justify-content:center;padding:0 2px;font-size:12px;text-align:center}
+.brand h1{font-size:26px}
+}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.mcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:var(--sf);border-radius:14px;padding:12px 16px;color:inherit;text-decoration:none}
+.mcard .note{grid-column:1}
+.mcard .btn{grid-column:2;grid-row:1/3}

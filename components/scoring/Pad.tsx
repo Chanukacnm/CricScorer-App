@@ -1,4 +1,5 @@
 import { addBall, calc, ovs, quota, TYPES, undo, XN, type Extra, type WicketType } from '@/lib/scoring';
+import Link from 'next/link';
 import type { UI, Update } from './Scorer';
 
 interface Props { s: UI; update: Update; onCopy: () => void; copyMsg: string }
@@ -15,7 +16,7 @@ export default function Pad({ s, update, onCopy, copyMsg }: Props) {
         <div className="tools">
           <button onClick={doUndo}>Undo last ball</button>
           <button onClick={onCopy}>Copy scorecard</button>
-          <button className="btn pri" onClick={() => update(n => { n.tab = 'setup'; })}>New match</button>
+          <Link className="btn pri" href="/match?new=1">New match</Link>
         </div>
         {copyMsg && <p className="note" role="status">{copyMsg}</p>}
       </>

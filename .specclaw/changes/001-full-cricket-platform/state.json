@@ -1,0 +1,13 @@
+{
+  "change": "001-full-cricket-platform",
+  "phase": "build",
+  "branch": "specclaw/001-full-cricket-platform",
+  "size": "architectural",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-19T19:50:11Z"},
+    "spec": {"status":"done","at":"2026-12-19T19:54:57Z"},
+    "design": {"status":"done","at":"2026-12-19T19:57:10Z"},
+    "tasks": {"status":"done","at":"2026-12-19T20:00:56Z"},
+    "build": {"status":"done","at":"2026-12-19T22:55:57Z","tasks":{"done":9,"total":32,"failed":0}}
+  }
+}
