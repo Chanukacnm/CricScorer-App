@@ -1,6 +1,6 @@
 {
   "change": "002-match-scoring-v2",
-  "phase": "verify",
+  "phase": "pr",
   "branch": "",
   "size": "architectural",
   "phases": {
@@ -8,6 +8,7 @@
     "spec": {"status":"done","at":"2026-12-24T19:41:02Z"},
     "design": {"status":"done","at":"2026-12-24T19:41:19Z"},
     "tasks": {"status":"done","at":"2026-12-24T19:41:40Z"},
-    "verify": {"status":"passed","at":"2026-12-24T20:20:59Z","verdict":"PASS"}
+    "verify": {"status":"passed","at":"2026-12-24T20:20:59Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-24T20:21:56Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/3"}
   }
 }
