@@ -1,0 +1,9 @@
+{
+  "change": "002-match-scoring-v2",
+  "phase": "proposal",
+  "branch": "",
+  "size": "architectural",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-24T17:55:34Z"}
+  }
+}
