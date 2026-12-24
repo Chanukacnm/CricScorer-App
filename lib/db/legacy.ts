@@ -222,6 +222,9 @@ function planEvents(m: LegacyMatch): PlanEvent[] {
   return out;
 }
 
+/** The events that M1 stores for an old-engine match. `ids` are the playing XI ids of each side. */
+export const legacyEvents = (m: LegacyMatch, ids: Record<TeamKey, string[]>): NewEvent[] => planEvents(m).map((p) => toEvent(p, ids));
+
 // ---- migrateLegacy --------------------------------------------------------
 
 // Descriptive fields the old save never had, filled with fixed values (none
