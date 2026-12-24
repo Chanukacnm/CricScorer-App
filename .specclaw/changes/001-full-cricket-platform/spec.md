@@ -40,7 +40,7 @@ Assumptions (stated, not guessed silently):
 - **NFR-4 Fail loud:** a missing field needed for a score, result or stat throws a named error and shows an error banner. No silent defaults for runs, wickets, overs, points or results.
 - **NFR-5 Data safety:** no data loss across app updates: IndexedDB schema versions migrate forward; the old `localStorage` match is kept until its move succeeds.
 - **NFR-6 Accessibility:** 44 px touch targets, visible focus, labels on all inputs, works at 360 px width and in light and dark mode.
-- **NFR-7 Security:** see `security-requirements.md`; every SR is an acceptance criterion below.
+- **NFR-7 Security:** see `security-requirements.md`. The SRs that apply to M1 are acceptance criteria below; the others are in 005-online-sync.
 - **NFR-8 Hosting:** Next.js on Vercel. Pages stay static (prerendered) so they work offline. Sign-in, sign-out, sync and invites go through Next.js route handlers under `app/api/` that read the user's session from `httpOnly` cookies (`@supabase/ssr`) and act as that user, so Row Level Security applies to every query. The app needs no Supabase service-role key at all. Public live pages call a share-id database function with the anon key.
 
 ## Acceptance Criteria

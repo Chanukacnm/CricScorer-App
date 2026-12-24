@@ -131,7 +131,9 @@ export const matchResultSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('walk_over'), winner: id, reason: text(1, 140) }),
 ]);
 
-const xi = z.array(id).max(15);
+/** Most players a side can name for one match. */
+export const MAX_XI = 15;
+const xi = z.array(id).max(MAX_XI);
 
 export const matchSchema = z.strictObject({
   ...common,

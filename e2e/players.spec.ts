@@ -70,6 +70,9 @@ test('create a player with all fields, then edit it', async ({ page }) => {
   await page.getByLabel(/Jersey number/).fill('18');
   await page.getByRole('button', { name: 'Create player' }).click();
   await expect(page.getByRole('heading', { name: 'Arjun Perera' })).toBeVisible();
+  await page.reload(); // read every field back from the database
+  await expect(page.getByLabel('Full name')).toHaveValue('Arjun Perera');
+  await expect(page.getByLabel(/Short name/)).toHaveValue('Arjun');
   await expect(page.getByLabel('Role')).toHaveValue('all_rounder');
   await expect(page.getByLabel('Batting hand')).toHaveValue('left');
   await expect(page.getByLabel('Bowling style')).toHaveValue('right_arm_off_spin');
