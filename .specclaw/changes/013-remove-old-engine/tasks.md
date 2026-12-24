@@ -13,7 +13,7 @@ One PR of about 390 production lines (cap 400). Starts after: 012. Every task ca
 ### Wave 1
 
 - [ ] `T49` — Delete the old engine and save code; sample match on the new engine; importer keeps only what it needs (AC-85, AC-86, AC-87)
-  - Files: lib/db/legacy.ts, lib/db/legacy.test.ts, lib/domain/scoring.ts, lib/domain/scoring.test.ts, lib/scoring.ts, lib/domain/sample.ts, app/page.tsx, components/nav/Startup.tsx, components/Setup.tsx
+  - Files: lib/db/legacy.ts, lib/db/legacy.test.ts, lib/domain/scoring.ts, lib/domain/scoring.test.ts, lib/scoring.ts, lib/domain/sample.ts, lib/domain/engine.ts, lib/domain/actions.test.ts, app/page.tsx, components/nav/Startup.tsx, components/Setup.tsx
   - Estimate: medium
   - Kind: refactor
   - Lines: about 390 production lines

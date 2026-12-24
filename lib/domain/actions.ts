@@ -23,6 +23,8 @@ export function playBall(s: State, b: BallInput): EventDraft[] {
   const striker = batter(s, inn, inn.st), nonStriker = batter(s, inn, inn.ns);
   if (b.wicket && b.wicket.playerOut !== striker && b.wicket.playerOut !== nonStriker)
     throw new Error('The player who is out must be one of the two batters.');
+  const fielder = b.wicket?.fielder;
+  if (fielder !== undefined && !s.cfg.teams[inn.bowl].xi.some((p) => p.id === fielder)) throw new Error('The fielder must be in the bowling side.');
   return [{ innings: s.inn.length, kind: 'ball', payload: { ...b, striker, nonStriker, bowler: s.cfg.teams[inn.bowl].xi[inn.bw].id } }];
 }
 

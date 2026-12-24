@@ -148,11 +148,21 @@ describe('stored events', () => {
   });
 
   const out = p({ wicket: { type: 'bowled', playerOut: a(1) } });
+  it('never leaves one player at both ends', () => {
+    const s = replay(setup(), rows([inn(a(1), 'striker'), inn(a(1), 'non_striker')]));
+    expect([s.inn[0].st, s.inn[0].ns]).toEqual([null, 0]);
+  });
+
   const cases: [string, EventDraft[], RegExp][] = [
     ['a batter outside the playing XI', [inn(uuid(999), 'striker')], /not in the playing XI of Alpha/],
     ['a batter of the other side', [inn(b(1), 'striker')], /not in the playing XI of Alpha/],
     ['a bowler of the batting side', [bowl(a(3))], /not in the playing XI of Beta/],
     ['a batter who is out coming in again', [...open, out, inn(a(1), 'striker')], /already out/],
+    ['a batter brought in again at the same end', [...open, inn(a(1), 'striker')], /already at that end/],
+    ['a not-out batter who is replaced, at the end of the list', [...open, inn(a(3), 'striker')], /not out was replaced/],
+    ['a not-out batter who is replaced before a ball', [...open, inn(a(3), 'striker'), p({ striker: a(3) })], /not out was replaced/],
+    ['two not-out batters who are replaced', [...open, inn(a(3), 'striker'), inn(a(4), 'non_striker')], /not out was replaced/],
+    ['a ball after a batter moved ends and left one end empty', [...open, inn(a(1), 'non_striker'), inn(a(2), 'striker'), inn(a(1), 'striker'), p()], /not out was replaced/],
     ['a ball with a batter who is not at the crease', [...open, p({ striker: a(3) })], /not the batters at the crease/],
     ['a ball with the same batter twice', [...open, p({ nonStriker: a(1) })], /same player/],
     ['a ball by another bowler', [...open, p({ bowler: b(2) })], /not the bowler/],
@@ -160,6 +170,7 @@ describe('stored events', () => {
     ['a fielder of the batting side', [...open, p({ wicket: { type: 'caught', playerOut: a(1), fielder: a(4) } })], /not in the playing XI of Beta/],
     ['an innings that is not open', [...open, bowl(a(1), 2)], /innings 2, but innings 1 is open/],
     ['a ball after the innings ended', [...open, ...Array.from({ length: 6 }, () => p()), p()], /innings 1, but innings 2 is open/],
+    ['a retired batter, until 009 adds the rule', [...open, { innings: 1, kind: 'retire', payload: { player: a(3), mode: 'hurt' } }], /no rule for a 'retire'/],
     ['an event kind with no rule', [...open, { innings: 1, kind: 'super_over_start', payload: {} }], /no rule for a 'super_over_start'/],
   ];
   it.each(cases)('stops on %s and names the match and the event (AC-88)', (_name, drafts, why) => {
@@ -173,8 +184,8 @@ describe('stored events', () => {
     const all = [...open, ...Array.from({ length: 6 }, () => p()), inn(b(1), 'striker', 2), inn(b(2), 'non_striker', 2), bowl(a(1), 2)];
     const win: EventDraft = { ...p({ runs: 1, striker: b(1), nonStriker: b(2), bowler: a(1) }), innings: 2 };
     expect(replay(setup({ overs: 1 }), rows([...all, win])).result?.kind).toBe('win');
-    expect(() => replay(setup({ overs: 1 }), rows([...all, win, win]))).toThrow(/after the match ended/);
-    expect(() => replay(setup(), rows(open).map((e) => ({ ...e, matchId: uuid(77) })))).toThrow(/belongs to match/);
+    expect(() => replay(setup({ overs: 1 }), rows([...all, win, win]))).toThrow(new MatchDataError(MATCH, all.length + 1, "a 'ball' event after the match ended"));
+    expect(() => replay(setup(), rows(open).map((e) => ({ ...e, matchId: uuid(77) })))).toThrow(new MatchDataError(MATCH, 0, `belongs to match ${uuid(77)}`));
   });
   it('gives no figures for an innings that does not exist', () => {
     expect(() => calc(replay(setup(), []), 1)).toThrow('Innings 2 does not exist');

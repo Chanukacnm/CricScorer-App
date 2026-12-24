@@ -20,7 +20,7 @@ One PR of about 330 production lines (cap 400). Starts after: 002. Every task ca
   - Context: 45000
 
 - [ ] `T36` — Scoring screens on the new engine (AC-67, AC-69)
-  - Files: app/match/page.tsx, components/scoring/Scorer.tsx, components/scoring/Pad.tsx, components/scoring/Board.tsx, components/scoring/Side.tsx, components/scoring/Scorecard.tsx, components/scoring/OversView.tsx, components/scoring/Chip.tsx, e2e/m1-data.spec.ts
+  - Files: app/match/page.tsx, components/scoring/Scorer.tsx, components/scoring/Pad.tsx, components/scoring/Board.tsx, components/scoring/Side.tsx, components/scoring/Scorecard.tsx, components/scoring/OversView.tsx, components/scoring/Chip.tsx, lib/domain/engine.ts, e2e/m1-data.spec.ts
   - Estimate: medium
   - Kind: frontend
   - Lines: about 180 production lines

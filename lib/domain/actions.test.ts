@@ -63,7 +63,7 @@ interface Seen { extras: Set<string>; outs: Set<string>; results: Set<string>; u
 
 /** Plays one random match on both engines, tap by tap, and compares them after every tap. */
 function playBoth(seed: number, seen: Seen) {
-  const rnd = random(seed), size = 2 + rnd(10), overs = 1 + rnd(5);
+  const rnd = random(seed), size = 2 + rnd(10), overs = 1 + rnd(8);
   const cfg = setup({ overs: size < 5 ? 1 : overs, first: rnd(2) ? 'A' : 'B' }, size);
   const m = old.newMatch({ teams: { A: { name: 'Alpha', pl: cfg.teams.A.xi.map((p) => p.name) }, B: { name: 'Beta', pl: cfg.teams.B.xi.map((p) => p.name) } }, overs: cfg.overs, first: cfg.first! });
   const g = new Game(cfg);
@@ -116,17 +116,17 @@ function playBoth(seed: number, seen: Seen) {
       old.addBall(m, r, x, wicket ? { t, who } : null);
     }
     same(g.state, m, `seed ${seed}, step ${step}`);
+    same(viaStorage(m, cfg), m, `seed ${seed}, step ${step}, stored`);
   }
   if (m.result) seen.results.add(m.result.replace(/^\w+ won|\d+/g, '').trim().replace(/s$/, ''));
   return { m, g, cfg };
 }
 
 describe('old and new engine agree (AC-63)', () => {
-  it('on 200 random matches, after every tap and again from the events M1 would store', () => {
+  it('on 200 random matches, after every tap, live and from the events M1 would store', () => {
     const seen: Seen = { extras: new Set(), outs: new Set(), results: new Set(), undone: 0, undoneOverBreak: 0, swaps: 0 };
     for (let seed = 1; seed <= 200; seed++) {
-      const { m, cfg } = playBoth(seed, seen);
-      same(viaStorage(m, cfg), m, `seed ${seed}, stored`);
+      playBoth(seed, seen);
     }
     // The random matches really reach every case.
     expect([...seen.extras].sort()).toEqual(['b', 'lb', 'nb', 'null', 'wd']);
@@ -188,6 +188,19 @@ describe('undo (AC-65)', () => {
   });
 });
 
+it('opens a version 1 match with a new batter and a swap before the next ball', () => {
+  const cfg = setup();
+  const m = old.newMatch({ teams: { A: { name: 'Alpha', pl: cfg.teams.A.xi.map((p) => p.name) }, B: { name: 'Beta', pl: cfg.teams.B.xi.map((p) => p.name) } }, overs: 2, first: 'A' });
+  m.inn[0].bw = 0;
+  for (const [who, next] of [[0, 2], [1, 3]] as const) {
+    old.addBall(m, 0, null, { t: 'Run out', who });
+    const inn = m.inn[0];
+    if (inn.st === null) inn.st = next; else inn.ns = next;
+    [inn.st, inn.ns] = [inn.ns, inn.st];
+    same(viaStorage(m, cfg), m, `out ${who}`);
+  }
+});
+
 describe('actions refuse what is not allowed', () => {
   it('with a clear message', () => {
     const g = new Game(setup({ overs: 6 }));
@@ -203,6 +216,7 @@ describe('actions refuse what is not allowed', () => {
     expect(() => playBall(g.state, { ...dot, runs: 8 })).toThrow('from 0 to 7');
     expect(() => playBall(g.state, { ...dot, runs: 1.5 })).toThrow('from 0 to 7');
     expect(() => playBall(g.state, { ...dot, wicket: { type: 'run_out', playerOut: A[3].id } })).toThrow('one of the two batters');
+    expect(() => playBall(g.state, { ...dot, wicket: { type: 'caught', playerOut: A[0].id, fielder: A[3].id } })).toThrow('fielder must be in the bowling side');
     g.add(setBowler(g.state, B[1].id)); // allowed: no ball bowled yet
     g.add(playBall(g.state, dot));
     expect(() => setBowler(g.state, B[0].id)).toThrow('before the first ball');

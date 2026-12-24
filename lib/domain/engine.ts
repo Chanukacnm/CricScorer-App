@@ -62,6 +62,8 @@ function winOrTie(s: State): MatchResult {
   return { kind: 'win', winner: side(b).id, text: `${side(b).name} won by ${pl(side(b).xi.length - 1 - b.wk, 'wicket')}` };
 }
 
+const LOST = 'a batter who is not out was replaced at the crease';
+
 /** Events that still count, in order. */
 export const liveEvents = (events: MatchEvent[]) =>
   events.filter((e) => e.deletedAt === null).sort((a, b) => a.seq - b.seq);
@@ -79,6 +81,9 @@ function firstSide(cfg: Setup, live: MatchEvent[]): TeamKey {
 export function replay(cfg: Setup, events: MatchEvent[]): State {
   const live = liveEvents(events);
   const s: State = { cfg, inn: [newInnings(firstSide(cfg, live))], result: null };
+  // Version 1 stores a new batter plus a swap as two 'batter_in' events, so for one event a batter
+  // who is not out can be off the crease. They must be back before anything else happens.
+  let moving: number | null = null;
   for (const e of live) {
     const fail = (why: string): never => { throw new MatchDataError(cfg.id, e.seq, why); };
     if (e.matchId !== cfg.id) fail(`belongs to match ${e.matchId}`);
@@ -89,11 +94,17 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
       const i = cfg.teams[key].xi.findIndex((p) => p.id === id);
       return i >= 0 ? i : fail(`player ${id} is not in the playing XI of ${cfg.teams[key].name}`);
     };
+    if (moving !== null && e.kind !== 'batter_in') fail(LOST);
     switch (e.kind) {
       case 'batter_in': {
         const i = pos(inn.bat, e.payload.player);
         if (inn.ev.some((b) => b.w?.who === i)) fail(`player ${e.payload.player} is already out`);
-        inn[e.payload.end === 'striker' ? 'st' : 'ns'] = i;
+        const [to, from] = e.payload.end === 'striker' ? (['st', 'ns'] as const) : (['ns', 'st'] as const);
+        if (inn[to] === i) fail(`player ${e.payload.player} is already at that end`);
+        if (inn[from] === i) inn[from] = null;
+        if (moving !== null && moving !== i) fail(LOST);
+        moving = inn[to];
+        inn[to] = i;
         break;
       }
       case 'bowler_change':
@@ -109,6 +120,7 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         fail(`the engine has no rule for a '${e.kind}' event`);
     }
   }
+  if (moving !== null) throw new MatchDataError(cfg.id, live[live.length - 1].seq, LOST);
   return s;
 }
 

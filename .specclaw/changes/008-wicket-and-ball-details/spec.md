@@ -51,7 +51,7 @@ Files: `components/scoring/WicketPanel.tsx`, `components/scoring/Pad.tsx`, `comp
 - [ ] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
 
 **Security**
-- [ ] **AC-91 (SR-24)** A new ball is refused at save, not only hidden on the pad, when the fielder is outside the bowling XI or given for a dismissal that has none, the player out is neither batter at the crease (or is the non-striker for anything but run out), or the dismissal is not allowed on that delivery (wide: run out, stumped or hit wicket only; no ball or free hit: run out only), proven by unit tests, while balls stored before this change still replay.
+- [ ] **AC-91 (SR-24)** A new ball is refused at save, not only hidden on the pad, when the fielder is outside the bowling XI or given for a dismissal that has none, the player out is neither batter at the crease (or is the non-striker for anything but run out), or the dismissal is not allowed on that delivery (wide: run out, stumped or hit wicket only; no ball or free hit: run out only), or runs are given with a dismissal other than run out, proven by unit tests, while balls stored before this change still replay.
 
 ## Edge Cases
 - A wide or another no ball on a free hit: the free hit stays for the next ball.
