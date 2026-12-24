@@ -69,6 +69,10 @@ function playBoth(seed: number, seen: Seen) {
   const g = new Game(cfg);
   const oldInn = () => m.inn[m.inn.length - 1];
   const id = (side: 'bat' | 'bowl', i: number) => cfg.teams[oldInn()[side]].xi[i].id;
+  const check = (step: number) => {
+    same(g.state, m, `seed ${seed}, step ${step}`);
+    same(viaStorage(m, cfg), m, `seed ${seed}, step ${step}, stored`);
+  };
   for (let step = 0; step < 400 && !m.result; step++) {
     const inn = oldInn(), k = m.inn.length - 1;
     if (g.inn.st === null || g.inn.ns === null) {
@@ -80,6 +84,7 @@ function playBoth(seed: number, seen: Seen) {
         if (inn.st === null) inn.st = pick; else inn.ns = pick;
       }
       g.add(bringIn(g.state, id('bat', pick)));
+      if (inn.ev.length) check(step);
       continue;
     }
     if (inn.bw === null) {
@@ -88,6 +93,7 @@ function playBoth(seed: number, seen: Seen) {
       if (!can.length) return { m, g, cfg }; // nobody may bowl: same dead end in both engines
       inn.bw = can[rnd(can.length)];
       g.add(setBowler(g.state, id('bowl', inn.bw)));
+      check(step);
       continue;
     }
     const act = rnd(20);
@@ -115,8 +121,7 @@ function playBoth(seed: number, seen: Seen) {
       }));
       old.addBall(m, r, x, wicket ? { t, who } : null);
     }
-    same(g.state, m, `seed ${seed}, step ${step}`);
-    same(viaStorage(m, cfg), m, `seed ${seed}, step ${step}, stored`);
+    check(step);
   }
   if (m.result) seen.results.add(m.result.replace(/^\w+ won|\d+/g, '').trim().replace(/s$/, ''));
   return { m, g, cfg };
@@ -133,7 +138,7 @@ describe('old and new engine agree (AC-63)', () => {
     expect([...seen.outs].sort()).toEqual([...old.TYPES].sort());
     expect([...seen.results].sort()).toEqual(['Match tied', 'by  run', 'by  wicket']);
     expect(Math.min(seen.undone, seen.undoneOverBreak, seen.swaps)).toBeGreaterThan(0);
-  }, 30_000);
+  }, 60_000);
 
   it('on the sample match, half-way and finished', () => {
     const m = old.sampleMatch();

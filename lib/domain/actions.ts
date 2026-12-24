@@ -23,9 +23,12 @@ export function playBall(s: State, b: BallInput): EventDraft[] {
   const striker = batter(s, inn, inn.st), nonStriker = batter(s, inn, inn.ns);
   if (b.wicket && b.wicket.playerOut !== striker && b.wicket.playerOut !== nonStriker)
     throw new Error('The player who is out must be one of the two batters.');
-  const fielder = b.wicket?.fielder;
-  if (fielder !== undefined && !s.cfg.teams[inn.bowl].xi.some((p) => p.id === fielder)) throw new Error('The fielder must be in the bowling side.');
-  return [{ innings: s.inn.length, kind: 'ball', payload: { ...b, striker, nonStriker, bowler: s.cfg.teams[inn.bowl].xi[inn.bw].id } }];
+  // Only the keeper can stump, so a stored keeper is used when no fielder is given.
+  const bowling = s.cfg.teams[inn.bowl];
+  const fielder = b.wicket?.fielder ?? (b.wicket?.type === 'stumped' ? bowling.keeper ?? undefined : undefined);
+  if (fielder !== undefined && !bowling.xi.some((p) => p.id === fielder)) throw new Error('The fielder must be in the bowling side.');
+  const wicket = b.wicket && { ...b.wicket, ...(fielder !== undefined && { fielder }) };
+  return [{ innings: s.inn.length, kind: 'ball', payload: { ...b, wicket, striker, nonStriker, bowler: bowling.xi[inn.bw].id } }];
 }
 
 /** Brings a batter to the empty end. When both ends are empty, the striker's end is filled first. */

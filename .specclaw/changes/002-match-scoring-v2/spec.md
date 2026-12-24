@@ -2,7 +2,7 @@
 
 **Change:** 002-match-scoring-v2
 **Created:** 2026-12-25
-**Status:** 🟡 Draft
+**Status:** Approved (2026-12-25), built
 
 ## Overview
 
