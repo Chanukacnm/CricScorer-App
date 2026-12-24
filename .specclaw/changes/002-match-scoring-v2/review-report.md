@@ -67,3 +67,9 @@ import { other, ovs, pl, type Extra, type TeamKey } from './scoring';
 ## Verdict Rationale
 
 The scoring rules agree with the old engine for the cases that the actions and M1 data can produce. One security acceptance criterion of this change (AC-88) is not met: replay accepts a batter at both ends, or a new batter on top of a batter who is not out, and returns figures. The fix is small and does not affect stored M1 matches.
+
+## Resolution (dispatcher, 2026-12-25)
+
+- BLOCK: fixed in 14ff9b7. The suggested strict rule was tested and not used, because it stops stored version 1 matches ("new batter, then swap") from opening.
+- WARN and quota NOTE: fixed in 14ff9b7 and 6a9b94c.
+- Other notes: added to the plans of 006, 008 and 013.
