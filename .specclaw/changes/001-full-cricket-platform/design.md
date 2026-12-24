@@ -3,6 +3,8 @@
 **Change:** 001-full-cricket-platform
 **Created:** 2026-12-20
 
+> This design covers the whole platform (M1–M5). Since the split on 2026-12-24, change 001 builds only the M1 parts; changes 002–005 build the rest from this same design.
+
 ## Technical Approach
 
 Three layers, each testable alone:

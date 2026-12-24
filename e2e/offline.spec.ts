@@ -128,6 +128,27 @@ test('pages still open offline after the browser is closed and opened again (AC-
       await page.getByRole('link', { name: /Offline Owls v Offline Otters/ }).click();
       await expect(page.locator('.board')).toContainText('Offline Otters won by');
       await expect.poll(() => savedBalls(page)).toBe(8);
+
+      // The pages of one team and one player open too.
+      await page.goto('/teams');
+      await page.getByRole('link', { name: /Offline Owls/ }).click();
+      await expect(page).toHaveURL(/\/team\?id=/);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Offline Owls' })).toBeVisible();
+      await page.goto('/players');
+      await page.getByRole('link', { name: /Olive Owl/ }).click();
+      await expect(page).toHaveURL(/\/player\?id=/);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Olive Owl' })).toBeVisible();
+
+      // A second full match is created, scored and viewed, still offline.
+      await playOfflineMatch(page);
+      await page.reload();
+      await expect(page.locator('.board')).toContainText('Offline Otters won by 1 wicket');
+      await page.getByRole('tab', { name: 'Scorecard' }).click();
+      await expect(page.locator('.inn').nth(0).locator('.tot')).toContainText('6/0 · 1.0 ov');
+      await expect(page.locator('.inn').nth(1).locator('.tot')).toContainText('7/0 · 0.2 ov');
+      await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toBeVisible();
     } finally {
       await again.close();
     }

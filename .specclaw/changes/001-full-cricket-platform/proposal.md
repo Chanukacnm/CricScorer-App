@@ -1,4 +1,4 @@
-# Proposal: Full cricket platform — teams, tournaments, advanced scoring, stats and online sync
+# Proposal: Data foundation, navigation, teams and players (M1)
 
 **Created:** 2026-12-20
 **Status:** ✅ Approved
@@ -82,6 +82,10 @@ Planned delivery in five milestones, each one deployable and tested before the n
 6. **Name check.** "CricScorer" may already be used by other cricket apps. Do you want a quick name check before more branding work? (Not a legal check.)
 
 **Decisions (2026-12-20, approved "as proposed"):** 1 Supabase. 2 Creator + invited co-admins edit, others read-only. 3 Public read-only link, not listed or searchable. 4 Email magic link only. 5 One change, one PR per milestone (M1–M5). 6 Quick name check before more branding work.
+
+**Split (2026-12-24, asked by the user):** decision 5 is changed. This change now covers M1 only. The text above describes the whole platform and stays as the shared plan. M2 is `002-match-scoring-v2`, M3 is `003-tournaments`, M4 is `004-player-stats`, M5 is `005-online-sync`.
+
+Size waiver: approved by the user on 2026-12-24 for M1 only. The work was already built and reviewed as one piece. M2–M5 are planned as smaller PRs.
 
 ---
 

@@ -36,7 +36,19 @@ test('duplicate active name and bad short name are refused', async ({ page }) =>
   await page.getByLabel('Team name').fill('Bears');
   await page.getByLabel(/Short name/).fill('AB1');
   await page.getByRole('button', { name: 'Create team' }).click();
-  await expect(page.getByText('Short name must be 2 to 4 capital letters')).toBeVisible();
+  const refused = page.getByText('Short name must be 2 to 4 capital letters');
+  await expect(refused).toBeVisible();
+  // A good short name clears the message, so the next refusals are about the new values.
+  for (const bad of ['A', 'ABCDE']) {
+    await page.getByLabel(/Short name/).fill('ABCD');
+    await page.getByLabel('Team name').fill('Tigers');
+    await page.getByRole('button', { name: 'Create team' }).click();
+    await expect(refused).toHaveCount(0);
+    await page.getByLabel('Team name').fill('Bears');
+    await page.getByLabel(/Short name/).fill(bad);
+    await page.getByRole('button', { name: 'Create team' }).click();
+    await expect(refused).toBeVisible();
+  }
   await expect(page).toHaveURL(/\/teams$/);
 });
 
