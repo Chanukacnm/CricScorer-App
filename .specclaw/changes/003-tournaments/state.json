@@ -1,9 +1,11 @@
 {
   "change": "003-tournaments",
-  "phase": "proposal",
-  "branch": "",
-  "size": "architectural",
+  "phase": "tasks",
+  "branch": "specclaw/003-tournaments",
+  "size": "bounded",
   "phases": {
-    "proposal": {"status":"approved","at":"2026-12-24T17:55:37Z"}
+    "proposal": {"status":"approved","at":"2026-12-24T17:55:37Z"},
+    "spec": {"status":"done","at":"2026-12-26T17:19:34Z"},
+    "tasks": {"status":"done","at":"2026-12-26T17:19:34Z"}
   }
 }
