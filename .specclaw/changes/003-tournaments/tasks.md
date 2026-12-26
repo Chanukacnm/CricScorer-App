@@ -18,7 +18,7 @@ One PR of about 350 changed lines (cap 400). Starts after: 015. The first tasks 
   - Kind: backend
 
 - [x] `T53` — Tournament list, form and page (AC-1, AC-40, AC-58, AC-102, AC-103, AC-104, AC-105)
-  - Files: app/tournaments/page.tsx, app/tournament/page.tsx, components/tournaments/TournamentForm.tsx, components/tournaments/TournamentList.tsx, components/nav/AppNav.tsx, components/match-setup/TeamStep.tsx, public/sw.js, e2e/tournament.spec.ts, e2e/offline.spec.ts, e2e/security-headers.spec.ts
+  - Files: app/tournaments/page.tsx, app/tournament/page.tsx, components/tournaments/TournamentForm.tsx, components/tournaments/TournamentList.tsx, components/nav/AppNav.tsx, components/match-setup/TeamStep.tsx, public/sw.js, e2e/tournament.spec.ts, e2e/offline.spec.ts, e2e/match-setup.spec.ts, e2e/security-headers.spec.ts
   - Estimate: medium
   - Kind: frontend
   - Depends: T52

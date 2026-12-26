@@ -43,7 +43,7 @@ test('a tournament with new teams is kept after a reload (AC-1, AC-104, AC-58)',
   await page.reload();
   await expect(page.getByRole('heading', { name })).toHaveText(name);
   await expect(page.locator('main img')).toHaveCount(0);
-  await expect(page.getByText(/2027.*2027 · League · 12 overs · Leather ball/)).toBeVisible();
+  await expect(page.getByText('Jan 10, 2027 to Feb 20, 2027 · League · 12 overs · Leather ball')).toBeVisible();
   await expect(page.getByText('Points: win 3, tie 2, no result 0')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Teams (3)' }).getByRole('listitem')).toHaveText(['Blue Bears', 'Green Goats', 'Red Lions']);
   await page.goto('/tournaments');
@@ -62,11 +62,17 @@ test('wrong values are refused with a message and the typed values stay (AC-102)
   await refused('Choose 2 to 32 teams. Now 1 chosen.');
   await addTeam(page, 'Blue Bears');
   await refused('The name must be 2 to 60 characters.');
+  await field('Tournament name').fill('x'.repeat(61));
+  await refused('The name must be 2 to 60 characters.');
   await field('Tournament name').fill('Club Cup');
   await refused('Choose the start date.');
   await field('Start date').fill('2027-01-10');
   await field('End date').fill('2027-01-09');
   await refused('The end date cannot be before the start date.');
+  await field('End date').fill('2027-01-10');
+  // Only the month is cleared: the browser then gives an empty value.
+  await field('End date').press('Backspace');
+  await refused('The end date is not complete. Complete it or clear it.');
   await field('End date').fill('2027-01-10');
   for (const wrong of ['0', '51', '', '2.5']) {
     await field('Overs').fill(wrong);
@@ -86,7 +92,14 @@ test('wrong values are refused with a message and the typed values stay (AC-102)
 });
 
 test('edit changes details and teams, cancel changes nothing (AC-103)', async ({ page }) => {
-  await newTournament(page, 'Club Cup', '2027-01-10', ['Red Lions', 'Blue Bears'], true);
+  await openForm(page);
+  await page.getByLabel('Tournament name').fill('Club Cup');
+  await page.getByLabel('Start date').fill('2027-01-10');
+  await page.getByLabel('End date').fill('2027-01-20');
+  await page.getByLabel('Ball type').selectOption('leather');
+  for (const [label, points] of [['a win', '5'], ['a tie', '3'], ['no result', '2']]) await page.getByLabel(`Points for ${label}`).fill(points);
+  for (const t of ['Red Lions', 'Blue Bears']) await addTeam(page, t);
+  await press(page, 'Create tournament');
   await press(page, 'Edit tournament');
   await page.getByLabel('Tournament name').fill('Not Saved');
   await team(page, 'Red Lions').click();
@@ -103,8 +116,27 @@ test('edit changes details and teams, cancel changes nothing (AC-103)', async ({
   await press(page, 'Save tournament');
   await expect(page.getByRole('heading', { name: 'Winter Cup' })).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/League · 6 overs/)).toBeVisible();
+  // What was not changed is still as it was.
+  await expect(page.getByText('Jan 10, 2027 to Jan 20, 2027 · League · 6 overs · Leather ball')).toBeVisible();
+  await expect(page.getByText('Points: win 5, tie 3, no result 2')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Teams (2)' }).getByRole('listitem')).toHaveText(['Blue Bears', 'Green Goats']);
+});
+
+test('a chosen team that is archived in another tab does not block the form (AC-102)', async ({ page, context }) => {
+  await openForm(page);
+  await page.getByLabel('Tournament name').fill('Club Cup');
+  await page.getByLabel('Start date').fill('2027-01-10');
+  for (const t of ['Red Lions', 'Blue Bears', 'Green Goats']) await addTeam(page, t);
+  await expect(page.getByRole('heading', { name: 'Teams · 3 chosen' })).toBeFocused();
+  const other = await context.newPage();
+  await other.goto('/teams');
+  await other.getByRole('link', { name: /Green Goats/ }).click();
+  await press(other, 'Archive team');
+  await press(other, 'Yes, archive');
+  await expect(other).toHaveURL(/\/teams$/);
+  await expect(page.getByRole('heading', { name: 'Teams · 2 chosen' })).toBeVisible();
+  await press(page, 'Create tournament');
+  await expect(page.getByRole('heading', { name: 'Teams (2)' })).toBeVisible();
 });
 
 test('the list has the newest first, and an archived tournament is gone (AC-105)', async ({ page }) => {

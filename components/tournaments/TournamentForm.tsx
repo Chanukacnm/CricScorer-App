@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BALL_LABELS } from '@/components/match-setup/TeamStep';
 import TeamForm from '@/components/teams/TeamForm';
 import { useTeams } from '@/lib/db/hooks';
@@ -13,7 +13,7 @@ const POINTS = [['pointsWin', 'Points for a win'], ['pointsTie', 'Points for a t
 const MESSAGES: Record<string, string> = {
   name: 'The name must be 2 to 60 characters.',
   startsOn: 'Choose the start date.',
-  endsOn: 'The end date is not valid.',
+  endsOn: 'The end date is not complete. Complete it or clear it.',
   overs: 'Overs must be a whole number from 1 to 50.',
   ...Object.fromEntries(POINTS.map(([k, label]) => [k, `${label} must be a whole number from 0 to 10.`])),
 };
@@ -28,13 +28,22 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
     pointsWin: String(t?.pointsWin ?? 2), pointsTie: String(t?.pointsTie ?? 1), pointsNr: String(t?.pointsNr ?? 1),
   });
   const [ballType, setBallType] = useState<BallType>(t?.ballType ?? 'tennis');
-  const [chosen, setChosen] = useState(joined.map((x) => x.id));
+  const [picked, setPicked] = useState(joined.map((x) => x.id));
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const active = useTeams();
   const teams = active && [...joined.filter((x) => x.deletedAt !== null), ...active];
+  // A team that was archived in another tab after it was chosen has no button any more, so it does not count.
+  const chosen = teams ? picked.filter((id) => teams.some((x) => x.id === id)) : picked;
+
+  // The team form takes the place of this form: the focus goes to its first field, and then back to the teams.
+  const box = useRef<HTMLDivElement>(null), shown = useRef(adding);
+  useEffect(() => {
+    if (shown.current !== adding) box.current?.querySelector<HTMLElement>(adding ? 'input' : '#t-teams')?.focus();
+    shown.current = adding;
+  }, [adding]);
 
   const input = (key: keyof typeof v, label: string, props: object = {}) => (
     <div key={key}>
@@ -43,9 +52,13 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
     </div>
   );
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving.current) return; // a second fast tap
+    setErr('');
+    // The browser gives '' for a date that is only half typed. It must not be read as no date.
+    const half = [...e.currentTarget.querySelectorAll('input')].find((i) => i.validity.badInput);
+    if (half) return setErr(half.id === 't-endsOn' ? MESSAGES.endsOn : MESSAGES.startsOn);
     saving.current = true;
     setBusy(true);
     try {
@@ -65,9 +78,11 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
     }
   }
 
-  if (adding) return <TeamForm onCancel={() => setAdding(false)} onSaved={(x) => { setErr(''); setChosen((p) => [...p, x.id]); setAdding(false); }} />;
+  if (adding) return (
+    <div ref={box}><TeamForm onCancel={() => setAdding(false)} onSaved={(x) => { setErr(''); setPicked((p) => [...p, x.id]); setAdding(false); }} /></div>
+  );
   return (
-    <form className="card" onSubmit={submit} noValidate aria-label={t ? 'Edit tournament' : 'New tournament'}>
+    <div ref={box}><form className="card" onSubmit={submit} noValidate aria-label={t ? 'Edit tournament' : 'New tournament'}>
       {input('name', 'Tournament name')}
       <div>
         <label htmlFor="t-ball">Ball type</label>
@@ -80,12 +95,12 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
       {input('overs', 'Overs per innings', { inputMode: 'numeric' })}
       {POINTS.map(([key, label]) => input(key, label, { inputMode: 'numeric' }))}
       <div className="full" role="group" aria-labelledby="t-teams">
-        <h3 id="t-teams">Teams · {chosen.length} chosen</h3>
+        <h3 id="t-teams" tabIndex={-1}>Teams · {chosen.length} chosen</h3>
         {teams?.length === 0 && <p className="hint">No teams yet. Add a new team.</p>}
         <div className="opts pick">
           {teams?.map((x) => (
             <button key={x.id} type="button" aria-pressed={chosen.includes(x.id)}
-              onClick={() => { setErr(''); setChosen((p) => (p.includes(x.id) ? p.filter((id) => id !== x.id) : [...p, x.id])); }}>
+              onClick={() => { setErr(''); setPicked((p) => (p.includes(x.id) ? p.filter((id) => id !== x.id) : [...p, x.id])); }}>
               {x.name}{x.deletedAt !== null && <small>archived</small>}
             </button>
           ))}
@@ -98,6 +113,6 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
         <button type="submit" className="btn pri" disabled={busy}>{t ? 'Save tournament' : 'Create tournament'}</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
-    </form>
+    </form></div>
   );
 }

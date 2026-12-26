@@ -46,7 +46,10 @@ describe('tournaments', () => {
     await saveTournament(id, { ...cup, overs: 5 }, [a, b]);
     expect(await names(id)).toEqual(['Team 00', 'Team 01']);
     await archive('teams', c);
+    const before = await stored();
     await expect(saveTournament(id, cup, [a, b, c])).rejects.toThrow(TournamentRuleError);
+    await expect(saveTournament(null, cup, [b, c])).rejects.toThrow(TournamentRuleError);
+    expect(await stored()).toEqual(before);
   });
 
   it('lists the newest start date first, without archived tournaments and removed teams', async () => {
@@ -71,13 +74,25 @@ describe('SR-29: a refused save writes nothing', () => {
     ['a short name', { name: 'X' }, (t) => t.slice(0, 2), RowValidationError],
     ['51 overs', { overs: 51 }, (t) => t.slice(0, 2), RowValidationError],
     ['points that are not a number', { pointsWin: Number.NaN }, (t) => t.slice(0, 2), RowValidationError],
-    ['a bad date', { startsOn: '' , endsOn: null }, (t) => t.slice(0, 2), RowValidationError],
+    ['a bad date', { startsOn: '', endsOn: null }, (t) => t.slice(0, 2), RowValidationError],
   ])('%s, new and on an edit', async (_, wrong, pick, error) => {
     const teams = await makeTeams(33);
     const id = await saveTournament(null, cup, teams.slice(0, 32));
     const before = await stored();
     await expect(saveTournament(null, { ...cup, ...wrong }, pick(teams))).rejects.toThrow(error);
     await expect(saveTournament(id, { ...cup, ...wrong }, pick(teams))).rejects.toThrow(error);
+    expect(await stored()).toEqual(before);
+  });
+
+  it('a write that fails in the middle leaves nothing behind', async () => {
+    const [a, b, c] = await makeTeams(3);
+    const id = await saveTournament(null, cup, [a, b]);
+    const before = await stored();
+    let writes = 0;
+    getDb().tournamentTeams.hook('creating', () => { writes++; throw new Error('disk full'); });
+    await expect(saveTournament(id, { ...cup, name: 'New Name' }, [b, c])).rejects.toThrow('disk full');
+    await expect(saveTournament(null, cup, [a, b])).rejects.toThrow('disk full');
+    expect(writes).toBe(2);
     expect(await stored()).toEqual(before);
   });
 
