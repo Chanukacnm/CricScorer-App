@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // AC-56 (SR-14): security headers on every page. Supabase origins join connect-src and img-src in M5.
-const ROUTES = ['/', '/match', '/matches', '/tournaments', '/teams', '/team', '/players', '/player'];
+const ROUTES = ['/', '/match', '/matches', '/tournaments', '/tournament', '/teams', '/team', '/players', '/player'];
 
 const directives = (csp: string) =>
   new Map(csp.split(';').map((d) => d.trim()).filter(Boolean).map((d) => {

@@ -11,10 +11,13 @@ const ITEMS = [
   { href: '/players', label: 'Players' },
 ];
 
+/** The page of one record marks its list. */
+const ONE: Record<string, string> = { '/matches': '/match', '/tournaments': '/tournament', '/teams': '/team', '/players': '/player' };
+
 /** Bottom bar on phones, side bar on wide screens (CSS decides). */
 export default function AppNav() {
   const path = usePathname();
-  const on = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`) || (href === '/matches' && path === '/match'));
+  const on = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`) || path === ONE[href]);
   return (
     <nav className="appnav" aria-label="Main">
       {ITEMS.map(i => (

@@ -12,13 +12,13 @@ One PR of about 350 changed lines (cap 400). Starts after: 015. The first tasks 
 
 ### Wave 1
 
-- [ ] `T52` — Save, load and list tournaments with their teams (AC-106, SR-29)
+- [x] `T52` — Save, load and list tournaments with their teams (AC-106, SR-29)
   - Files: lib/db/tournaments.ts, lib/db/tournaments.test.ts, lib/db/hooks.ts
   - Estimate: small
   - Kind: backend
 
-- [ ] `T53` — Tournament list, form and page (AC-1, AC-40, AC-58, AC-102, AC-103, AC-104, AC-105)
-  - Files: app/tournaments/page.tsx, app/tournament/page.tsx, components/tournaments/TournamentForm.tsx, components/tournaments/TournamentList.tsx, components/nav/AppNav.tsx, public/sw.js, e2e/tournament.spec.ts, e2e/offline.spec.ts, e2e/security-headers.spec.ts
+- [x] `T53` — Tournament list, form and page (AC-1, AC-40, AC-58, AC-102, AC-103, AC-104, AC-105)
+  - Files: app/tournaments/page.tsx, app/tournament/page.tsx, components/tournaments/TournamentForm.tsx, components/tournaments/TournamentList.tsx, components/nav/AppNav.tsx, components/match-setup/TeamStep.tsx, public/sw.js, e2e/tournament.spec.ts, e2e/offline.spec.ts, e2e/security-headers.spec.ts
   - Estimate: medium
   - Kind: frontend
   - Depends: T52

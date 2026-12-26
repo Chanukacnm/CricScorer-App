@@ -5,7 +5,7 @@ const BUILD = new URL(self.location.href).searchParams.get('v');
 if (!BUILD) throw new Error('sw.js must be registered with ?v=<build id>');
 const CACHE = `cricscorer-${BUILD}`;
 // Every page of the app. Pages read ids from the query string, so one copy per path is enough.
-const ROUTES = ['/', '/match', '/matches', '/tournaments', '/teams', '/team', '/players', '/player'];
+const ROUTES = ['/', '/match', '/matches', '/tournaments', '/tournament', '/teams', '/team', '/players', '/player'];
 const PRECACHE = [...ROUTES, '/manifest.webmanifest', '/icon-32.png', '/icon-96.png', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 // Build files (scripts, styles, fonts) named in a page's HTML.
 const STATIC_REF = /\/_next\/static\/[^"'\s)\\<>]+/g;

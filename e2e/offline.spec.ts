@@ -72,6 +72,20 @@ test('with the network off every page opens and a match is created, scored and k
   await expect(page.getByRole('button', { name: 'Remove Harry Hawk from squad' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hill Hawks' })).toBeVisible();
+  // A tournament, made offline, and its own page.
+  await page.goto('/tournaments');
+  await page.getByRole('button', { name: 'New tournament' }).click();
+  await page.getByLabel('Tournament name').fill('Rain Cup');
+  await page.getByLabel('Start date').fill('2027-01-10');
+  await page.getByRole('button', { name: 'Hill Hawks' }).click();
+  await page.getByRole('button', { name: 'New team' }).click();
+  await page.getByLabel('Team name').fill('Valley Voles');
+  await page.getByRole('button', { name: 'Create team' }).click();
+  await page.getByRole('button', { name: 'Create tournament' }).click();
+  await expect(page).toHaveURL(/\/tournament\?id=/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Rain Cup' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Teams (2)' })).toBeVisible();
   await page.goto('/players');
   await page.getByRole('link', { name: /Harry Hawk/ }).click();
   await expect(page).toHaveURL(/\/player\?id=/);
