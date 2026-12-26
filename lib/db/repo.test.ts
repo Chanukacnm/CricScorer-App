@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PlayerNamesError } from '../domain/playerNames';
 import { closeDb, deleteDb, getDb, StorageUnavailableError } from './schema';
 import {
+  addPlayers,
   addToSquad,
   appendEvent,
   archive,
@@ -219,6 +221,57 @@ describe('match events', () => {
 
   it('undoLastEvent with no events returns null', async () => {
     expect(await undoLastEvent(crypto.randomUUID())).toBeNull();
+  });
+});
+
+describe('SR-28: many players at once', () => {
+  const setup = async () => (await create('teams', team('Lions', 'LIO'))).id;
+
+  it('makes the players and squad links, in the order of the list', async () => {
+    const id = await setup();
+    const ids = await addPlayers(id, ['Zed Last', 'Amal First']);
+    expect((await Promise.all(ids.map((p) => get('players', p)))).map((p) => p?.fullName)).toEqual(['Zed Last', 'Amal First']);
+    expect((await listSquad(id)).map((e) => e.player.id).sort()).toEqual([...ids].sort());
+  });
+
+  it.each([
+    ['a bad name', ['Good Name', 'X']],
+    ['a name twice', ['Good Name', 'good name']],
+    ['a name already in the squad', ['Good Name', 'Old Player']],
+    ['more than 50 names', Array.from({ length: 51 }, (_, i) => `Player ${i}`)],
+  ])('refuses %s and writes nothing', async (_, names) => {
+    const id = await setup();
+    await addPlayers(id, ['Old Player']);
+    const before = await outboxCount();
+    await expect(addPlayers(id, names)).rejects.toThrow(PlayerNamesError);
+    expect(await searchPlayers()).toHaveLength(1);
+    expect(await outboxCount()).toBe(before);
+  });
+
+  it('a write that fails in the middle leaves nothing behind', async () => {
+    const id = await setup();
+    const before = await outboxCount();
+    let writes = 0;
+    getDb().squadMembers.hook('creating', () => { if (++writes === 2) throw new Error('disk full'); });
+    await expect(addPlayers(id, ['Kamal', 'Nimal', 'Ruwan'])).rejects.toThrow('disk full');
+    expect(writes).toBe(2);
+    expect(await searchPlayers()).toEqual([]);
+    expect(await listSquad(id)).toEqual([]);
+    expect(await outboxCount()).toBe(before);
+  });
+
+  it('two calls at the same time add the names once', async () => {
+    const id = await setup();
+    const done = await Promise.allSettled([addPlayers(id, ['Kamal', 'Nimal']), addPlayers(id, ['Kamal', 'Nimal'])]);
+    expect(done.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await listSquad(id)).toHaveLength(2);
+  });
+
+  it('refuses an archived team and writes nothing', async () => {
+    const id = await setup();
+    await archive('teams', id);
+    await expect(addPlayers(id, ['Kamal'])).rejects.toThrow(RecordNotFoundError);
+    expect(await searchPlayers()).toEqual([]);
   });
 });
 
