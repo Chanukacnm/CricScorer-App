@@ -6,14 +6,15 @@
 // at all stop the replay, with a MatchDataError.
 
 import { extrasTotal, other, ovs, pl, rate, XN, type Extra, type TeamKey } from './scoring';
-import type { BallPayload, Dismissal, MatchEvent, MatchResult } from './types';
+import type { BallPayload, Dismissal, MatchEvent, MatchResult, TossDecision } from './types';
 
 export { extrasTotal, ovs, pl, rate, XN, type Extra };
 
 export interface Person { id: string; name: string }
 export interface Side { id: string; name: string; xi: Person[]; keeper: string | null }
 /** What must be known before the first event. `first` is null for matches made without a toss. */
-export interface Setup { id: string; teams: Record<TeamKey, Side>; overs: number; first: TeamKey | null }
+export interface Setup { id: string; teams: Record<TeamKey, Side>; overs: number; first: TeamKey | null; toss?: Toss | null }
+export interface Toss { winner: TeamKey; decision: TossDecision }
 
 /** One delivery. Players are positions in the playing XI of their side. */
 export interface Ball {
@@ -48,6 +49,11 @@ export class MatchDataError extends Error {
     this.name = 'MatchDataError';
   }
 }
+
+export const battingFirst = (t: Toss): TeamKey => (t.decision === 'bat' ? t.winner : other(t.winner));
+
+/** The toss line of the scorecard. Null for matches made without a toss. */
+export const tossText = ({ toss, teams }: Setup) => (toss ? `${teams[toss.winner].name} won the toss and chose to ${toss.decision}` : null);
 
 export const isLegal = (b: Ball) => b.x !== 'wd' && b.x !== 'nb';
 const added = (b: Ball) => b.r + (isLegal(b) ? 0 : 1);
@@ -263,6 +269,7 @@ export function desc(e: Ball): string {
 export function cardText(s: State): string {
   const T = s.cfg.teams;
   let t = `${T.A.name} v ${T.B.name}, ${s.cfg.overs} overs\n`;
+  if (s.cfg.toss) t += `${tossText(s.cfg)}\n`;
   s.inn.forEach((inn, k) => {
     const c = calc(s, k);
     t += `\n${T[inn.bat].name} ${c.tot}/${c.wk} (${ovs(c.legal)} ov)\n`;

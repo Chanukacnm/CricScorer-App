@@ -41,13 +41,6 @@ export function bringIn(s: State, player: string): EventDraft[] {
   return [{ innings: s.inn.length, kind: 'batter_in', payload: { player, end: inn.st === null ? 'striker' : 'non_striker' } }];
 }
 
-/** The first two players of the XI open the 2nd innings, until the scorer can choose them. Empty at any other time. */
-export function openers(s: State): EventDraft[] {
-  const inn = s.inn[s.inn.length - 1];
-  if (s.inn.length < 2 || inn.ev.length || inn.st !== null || inn.ns !== null) return [];
-  return (['striker', 'non_striker'] as const).map((end, i) => ({ innings: s.inn.length, kind: 'batter_in', payload: { player: batter(s, inn, i), end } }));
-}
-
 /** Why this bowler cannot bowl the next over, or null when they can. */
 export function bowlerBlocked(s: State, player: string): 'bowled last' | 'quota done' | null {
   const c = calc(s, s.inn.length - 1), i = c.W.findIndex((w) => w.id === player);
@@ -73,9 +66,9 @@ export function swapStrike(s: State): EventDraft[] {
 /** Choices that prepare the next ball. Undo removes them together with the action before them. */
 const CHOICES: MatchEvent['kind'][] = ['batter_in', 'bowler_change', 'swap'];
 
-/** The events that Undo removes, first one first: the last action and every choice after it. Empty when nothing was scored. */
+/** The events that Undo removes, first one first: the last action and every choice after it. Before the first ball, only the last choice. */
 export function undoEvents(events: MatchEvent[]): MatchEvent[] {
   const live = liveEvents(events);
   const i = live.findLastIndex((e) => !CHOICES.includes(e.kind));
-  return i < 0 ? [] : live.slice(i);
+  return live.slice(i < 0 ? -1 : i);
 }

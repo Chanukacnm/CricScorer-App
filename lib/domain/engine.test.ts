@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, MATCH, rows, setup, uuid } from './__tests__/kit';
 import { bringIn, playBall, setBowler, type BallInput } from './actions';
-import { calc, dismissal, MatchDataError, replay, type Setup } from './engine';
+import { battingFirst, cardText, tossText, calc, dismissal, MatchDataError, replay, type Setup } from './engine';
 import type { BallPayload, EventDraft, Wicket } from './types';
 
 const start = (over: Partial<Setup> = {}) => {
@@ -195,5 +195,18 @@ describe('stored events', () => {
   });
   it('gives no figures for an innings that does not exist', () => {
     expect(() => calc(replay(setup(), []), 1)).toThrow('Innings 2 does not exist');
+  });
+});
+
+describe('AC-10: the toss', () => {
+  it('decides who bats first, and has a line on the scorecard', () => {
+    expect((['A', 'B'] as const).flatMap((winner) => (['bat', 'bowl'] as const).map((decision) => battingFirst({ winner, decision })))).toEqual(['A', 'B', 'B', 'A']);
+    const cfg = setup({ toss: { winner: 'B', decision: 'bowl' } });
+    expect(tossText(cfg)).toBe('Beta won the toss and chose to bowl');
+    expect(cardText(replay(cfg, [])).split('\n')[1]).toBe('Beta won the toss and chose to bowl');
+  });
+  it('has no line for a match made without a toss', () => {
+    expect(tossText(setup())).toBeNull();
+    expect(cardText(replay(setup(), []))).not.toContain('toss');
   });
 });

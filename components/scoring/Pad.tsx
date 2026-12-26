@@ -1,5 +1,5 @@
 import { bowlerBlocked, bringIn, playBall, setBowler, swapStrike } from '@/lib/domain/actions';
-import { calc, ovs, resultText, WICKET_NAMES, XN, type Extra } from '@/lib/domain/engine';
+import { calc, liveEvents, ovs, resultText, WICKET_NAMES, XN, type Extra } from '@/lib/domain/engine';
 import type { Dismissal } from '@/lib/domain/types';
 import Link from 'next/link';
 import type { Actions, UI } from './Scorer';
@@ -11,6 +11,9 @@ interface Props { s: UI; pad: Actions; onCopy: () => void; copyMsg: string }
 export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   const m = s.m, k = m.inn.length - 1, inn = m.inn[k], c = calc(m, k);
   const T = m.cfg.teams;
+  // Without a stored toss the first event says who bats first, so it must stay.
+  const canUndo = liveEvents(s.events).length > (m.cfg.first ? 0 : 1);
+  const undoButton = canUndo && <div className="tools"><button onClick={pad.undo}>Undo</button></div>;
 
   if (m.result) {
     return (
@@ -28,17 +31,17 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   }
 
   if (inn.st == null || inn.ns == null) {
-    const lastOut = c.fow.at(-1);
+    const lastOut = c.fow.at(-1), opening = !inn.ev.length;
     return (
       <>
-        <h2>Next batter</h2>
-        <p className="hint">{lastOut ? `${lastOut.n} is out. ` : ''}Who comes in?</p>
+        <h2>{opening ? `Opening batters · ${T[inn.bat].name}` : 'Next batter'}</h2>
+        <p className="hint">{opening ? (inn.st == null ? 'Who faces the first ball?' : 'Who is at the other end?') : `${lastOut ? `${lastOut.n} is out. ` : ''}Who comes in?`}</p>
         <div className="opts">
           {c.B.map(b => b.in ? null : (
             <button key={b.id} onClick={() => pad.act(n => bringIn(n, b.id))}>{b.n}</button>
           ))}
         </div>
-        <div className="tools"><button onClick={pad.undo}>Undo last ball</button></div>
+        {undoButton}
       </>
     );
   }
@@ -63,7 +66,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
             );
           })}
         </div>
-        {(c.legal > 0 || k > 0) && <div className="tools"><button onClick={pad.undo}>Undo last ball</button></div>}
+        {undoButton}
       </>
     );
   }
@@ -132,7 +135,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
         <button className="out" onClick={pad.openWicket}>Wicket</button>
       </div>
       <div className="tools">
-        <button onClick={pad.undo} disabled={!inn.ev.length && k === 0}>Undo</button>
+        <button onClick={pad.undo} disabled={!canUndo}>Undo</button>
         <button onClick={() => pad.act(swapStrike)}>Swap strike</button>
         <button disabled={c.cur.b.length > 0} title={c.cur.b.length ? 'Only before the first ball of an over' : undefined}
           onClick={() => pad.show({ pick: true })}>Change bowler</button>
