@@ -1,11 +1,12 @@
 {
   "change": "007-match-setup",
-  "phase": "proposal",
-  "branch": "",
+  "phase": "build",
+  "branch": "specclaw/007-match-setup",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T19:43:16Z"},
     "spec": {"status":"done","at":"2026-12-24T19:37:00Z"},
-    "tasks": {"status":"done","at":"2026-12-24T19:37:14Z"}
+    "tasks": {"status":"done","at":"2026-12-24T19:37:14Z"},
+    "build": {"status":"in-progress","at":"2026-12-26T10:15:06Z"}
   }
 }

@@ -44,6 +44,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Recent Decisions
 
+- 2026-12-26: The user chose the order: match setup (007, 014), tournaments (003), player stats (004), then the scoring extras (008 to 013).
 - 2026-12-25: M2 is nine small changes (002, 006 to 013). The old and new engines are compared on 200 random matches until 013 removes the old one.
 - 2026-12-25: A fielder is never guessed. Only a stumping uses the stored keeper by default.
 - 2026-12-24: The platform plan was split into changes 001–005, one per milestone. 002–005 are built as smaller PRs.

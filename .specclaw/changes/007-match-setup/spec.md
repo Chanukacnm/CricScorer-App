@@ -1,4 +1,4 @@
-# Spec: New match setup with playing XI and toss
+# Spec: Match setup, save path and toss
 
 **Change:** 007-match-setup
 **Created:** 2026-12-25
@@ -6,13 +6,13 @@
 
 ## Overview
 
-Replace the form with three steps: teams and details, playing XI, toss. A match can be saved for later and continued on match day. Part of milestone M2. The assumptions in `001-full-cricket-platform/spec.md` apply. New criteria are numbered from AC-63, so no number is used twice in the project.
+The part of the new match setup without screens: the rules of the save, the toss in the engine, the checks of the setup steps, and choosing the opening batters on the pad. The screens are in `014-match-setup-screens`. Split from 007 on 2026-12-26, by the rule in `002-match-scoring-v2/design.md` (Risks): both parts together are about 520 changed lines, over the 400-line cap. The assumptions in `001-full-cricket-platform/spec.md` apply.
 
 ## Approach
 
-`Setup.tsx` is replaced by `components/match-setup/`. The address stays `/match?new=1`, not `/match/new` as in the first design: no new page for the offline copy. Step 1 can store the match as `scheduled`; Start stores XI, captain, keeper and toss and sets `live` in one transaction. The toss decides who bats first; opening batters and bowler are then chosen on the pad. All checks use the zod schemas, so the form never accepts what the save refuses. Design and decisions: `002-match-scoring-v2/design.md`.
+See `design.md`.
 
-Files: `app/match/page.tsx`, `components/match-setup/Wizard.tsx`, `components/match-setup/TeamStep.tsx`, `components/match-setup/XiStep.tsx`, `components/Setup.tsx`, `lib/db/repo.ts`, `lib/db/repo.test.ts`, `e2e/match-setup.spec.ts`, `e2e/match-form.spec.ts`, `components/match-setup/TossStep.tsx`, `lib/db/matchStore.ts`, `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `components/scoring/Scorecard.tsx`, `e2e/helpers.ts`, `e2e/offline.spec.ts`
+Files: `lib/db/repo.ts`, `lib/db/matchStore.ts`, `lib/db/matchStore.test.ts`, `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `components/match-setup/draft.ts`, `components/match-setup/draft.test.ts`, `components/scoring/Pad.tsx`, `components/scoring/Scorer.tsx`, `components/scoring/Scorecard.tsx`, `e2e/opening.spec.ts`
 
 ## Requirements
 
@@ -34,12 +34,9 @@ Files: `app/match/page.tsx`, `components/match-setup/Wizard.tsx`, `components/ma
 
 ## Acceptance Criteria
 
-- [ ] **AC-9** New match wizard refuses the same team twice, overs outside 1–50, fewer than 2 players per side, and a missing captain or keeper (e2e).
-- [ ] **AC-10** Toss winner choosing to bowl makes the other team bat first; the scorecard shows the toss line (unit + e2e).
-- [ ] **AC-70** "Save for later" after the first step stores the match as `scheduled`. Opening it continues at the playing XI step with the same teams and details (e2e).
-- [ ] **AC-71** A new team and a new player can be made inside the setup and are used in the match at once. They are also on the Teams and Players pages (e2e).
-- [ ] **AC-72** A player chosen for one side cannot be chosen for the other side. Archived teams and players are not offered (e2e).
-- [ ] **AC-73** Going back a step or an error keeps everything the user typed (e2e).
+- [ ] **AC-10** (part) Toss winner choosing to bowl makes the other team bat first; the toss line is in the scorecard and its text copy (unit). The browser test is in 014.
+- [ ] **AC-9, AC-70** (part) The step checks refuse the same team twice, overs outside 1–50, fewer than 2 players per side, and a missing captain or keeper; a match can be stored as `scheduled` and started later, once (unit).
+- [ ] **AC-96** The scorer chooses the opening batters of the 2nd innings. Before the first ball of the match, Undo takes back the last choice (unit + e2e).
 
 **In every change**
 - [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
@@ -51,6 +48,6 @@ Files: `app/match/page.tsx`, `components/match-setup/Wizard.tsx`, `components/ma
 - [ ] **AC-90 (SR-23)** The write path in `lib/db/repo.ts`, not only the form, refuses a match with the same team on both sides, a player twice in one XI or in both XIs, a captain or keeper outside their own XI, or a toss winner that is neither team, proven by a unit test for each (values not yet chosen on a `scheduled` match stay allowed).
 
 ## Edge Cases
-- A player in both playing XIs by mistake: refused in the wizard.
-- A team with fewer than 2 players in its squad: the XI step says so and offers New player.
-- An older match with no toss: the scorecard shows no toss line.
+- A match made without a toss: no toss line, and the first batter cannot be undone, because that choice says which team bats first.
+- A row stored by M1 with one player on both sides: it can still be finished.
+- Undo before the first ball of the 2nd innings takes back the last ball of the 1st, as before.
