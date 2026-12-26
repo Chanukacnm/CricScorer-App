@@ -7,6 +7,8 @@ test('opening choices can be undone, and the scorer chooses the openers of the 2
   // A wrong opening bowler and a wrong second batter are taken back, one at a time.
   const choose = (name: string) => page.locator('.opts').getByRole('button', { name: new RegExp(`^${name}`) }).click();
   const undo = page.getByRole('button', { name: 'Undo last choice' });
+  await choose('Ann One');
+  await choose('Amy Two');
   await choose('Bea One');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Opening bowler · Team 2' })).toBeVisible();

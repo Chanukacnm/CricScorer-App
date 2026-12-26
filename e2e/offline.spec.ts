@@ -64,19 +64,19 @@ test('with the network off every page opens and a match is created, scored and k
   // A team and a player, made offline, and their own pages.
   await page.goto('/teams');
   await page.getByRole('button', { name: 'New team' }).click();
-  await page.getByLabel('Team name').fill('Offline Owls');
+  await page.getByLabel('Team name').fill('Hill Hawks');
   await page.getByRole('button', { name: 'Create team' }).click();
   await expect(page).toHaveURL(/\/team\?id=/);
-  await page.getByLabel('New player (full name)').fill('Olive Owl');
+  await page.getByLabel('New player (full name)').fill('Harry Hawk');
   await page.getByRole('button', { name: 'Add new player' }).click();
-  await expect(page.getByRole('button', { name: 'Remove Olive Owl from squad' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Harry Hawk from squad' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Offline Owls' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hill Hawks' })).toBeVisible();
   await page.goto('/players');
-  await page.getByRole('link', { name: /Olive Owl/ }).click();
+  await page.getByRole('link', { name: /Harry Hawk/ }).click();
   await expect(page).toHaveURL(/\/player\?id=/);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Olive Owl' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Harry Hawk' })).toBeVisible();
 
   // A full one-over match, made, scored to the result and viewed offline.
   await playOfflineMatch(page);
@@ -135,7 +135,7 @@ test('pages still open offline after the browser is closed and opened again (AC-
       await expect(page.getByRole('heading', { name: 'Olive Owl' })).toBeVisible();
 
       // A second full match is created, scored and viewed, still offline.
-      await playOfflineMatch(page);
+      await playOfflineMatch(page, true);
       await page.reload();
       await expect(page.locator('.board')).toContainText('Offline Otters won by 1 wicket');
       await page.getByRole('tab', { name: 'Scorecard' }).click();
