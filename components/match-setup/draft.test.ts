@@ -29,6 +29,7 @@ describe('checks of the setup steps (AC-9)', () => {
     expect(why('xi', { A: { ...good.A, xi: Array.from({ length: 16 }, (_, i) => id(30 + i)) } })).toBe('Reds can have at most 15 players.');
     expect(why('xi', { B: { ...good.B, xi: [id(21), id(11)] } })).toBe('A player can be in only one of the two teams.');
     expect(why('xi', { A: { ...good.A, captain: id(99) } })).toBe('Choose the captain of Reds.');
+    expect(why('xi', { A: { ...good.A, keeper: id(99) } })).toBe('Choose the wicket-keeper of Reds.');
     expect(why('xi', { A: { ...good.A, captain: '' } })).toBe('Choose the captain of Reds.');
     expect(why('xi', { B: { ...good.B, keeper: '' } })).toBe('Choose the wicket-keeper of Blues.');
   });

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Page } from '@playwright/test';
-import { readyToScore, savedBalls } from './helpers';
+import { newMatch, readyToScore, savedBalls } from './helpers';
 
 // AC-40 / NFR-1: after one online visit every page opens, and a full match can be created,
 // scored and viewed with the network off. AC-57: the worker's cache rules.
@@ -13,7 +13,7 @@ const PAGES: [string, (p: Page) => ReturnType<Page['getByRole']>][] = [
   ['/tournaments', (p) => p.getByRole('heading', { name: 'Tournaments' })],
   ['/teams', (p) => p.getByRole('heading', { name: 'Teams' })],
   ['/players', (p) => p.getByRole('heading', { name: 'Players' })],
-  ['/match?new=1', (p) => p.getByRole('button', { name: 'Start match' })],
+  ['/match?new=1', (p) => p.getByRole('button', { name: 'Next: playing XI' })],
 ];
 
 /** First visit: wait until the worker controls the page and has saved every page and file. */
@@ -24,15 +24,8 @@ async function installOffline(page: Page) {
 }
 
 /** Owls make 6 in their one over; Otters pass it in two balls. */
-async function playOfflineMatch(page: Page) {
-  await page.goto('/match?new=1');
-  await page.getByLabel('Team 1 name').fill('Offline Owls');
-  await page.getByLabel('Team 2 name').fill('Offline Otters');
-  await page.getByLabel('Team 1 players').fill('Olive Owl\nOscar Owl');
-  await page.getByLabel('Team 2 players').fill('Ollie Otter\nOna Otter');
-  await page.getByLabel('Overs per innings').fill('1');
-  await page.getByRole('button', { name: 'Start match' }).click();
-  await expect(page).toHaveURL(/\/match\?id=/);
+async function playOfflineMatch(page: Page, known = false) {
+  await newMatch(page, [['Offline Owls', ['Olive Owl', 'Oscar Owl']], ['Offline Otters', ['Ollie Otter', 'Ona Otter']]], { known });
   await readyToScore(page);
   for (let i = 1; i <= 6; i++) {
     await page.getByRole('button', { name: '1 runs' }).click();

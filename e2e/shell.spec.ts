@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calc, dismissal, ovs, sampleMatch } from '../lib/domain/scoring';
-import { savedBalls } from './helpers';
+import { newMatch, savedBalls } from './helpers';
 
 const noSideScroll = (page: Page) =>
   page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth);
@@ -60,9 +60,7 @@ test('empty home, sample match, score a four, reload keeps it (AC-1)', async ({ 
 
 test('two matches with the same teams reuse the teams', async ({ page }) => {
   for (const n of [1, 2]) {
-    await page.goto('/match?new=1');
-    await page.getByRole('button', { name: /start/i }).click();
-    await expect(page).toHaveURL(/\/match\?id=/);
+    await newMatch(page, [['Team 1', ['Ann One', 'Amy Two']], ['Team 2', ['Bea One', 'Bel Two']]], { known: n === 2 });
     await expect(page.locator('.score')).toBeVisible();
     await page.goto('/');
     await expect(page.getByText('Team 1 v Team 2')).toHaveCount(n);

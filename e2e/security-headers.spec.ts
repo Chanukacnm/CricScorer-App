@@ -57,8 +57,10 @@ test('no CSP violations on any page', async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
   }
-  // Pages that need data: the new-match form, then a real match on the scoring screen.
+  // Pages that need data: the match setup, then a real match on the scoring screen.
   await page.goto('/match?new=1');
+  await expect(page.getByRole('button', { name: 'Next: playing XI' })).toBeVisible();
+  await page.goto('/');
   await page.getByRole('button', { name: 'Load sample match' }).click();
   await expect(page.locator('.score')).toBeVisible();
   await page.waitForLoadState('networkidle');
