@@ -14,6 +14,7 @@ import {
   searchTeams,
   type MatchFilter,
 } from './repo';
+import { listTournaments, loadTournament } from './tournaments';
 
 export const useTeams = (search = '') => useLiveQuery(() => searchTeams(search), [search]);
 
@@ -36,6 +37,10 @@ export const useMatch = (id: string | null) =>
 
 export const useMatchEvents = (matchId: string | null) =>
   useLiveQuery(() => (matchId ? listEvents(matchId) : []), [matchId]);
+
+export const useTournaments = () => useLiveQuery(() => listTournaments(), []);
+
+export const useTournament = (id: string | null) => useLiveQuery(() => (id ? loadTournament(id) : null), [id]);
 
 /** Active teams a player belongs to, sorted by name. */
 export const usePlayerTeams = (playerId: string | null) =>

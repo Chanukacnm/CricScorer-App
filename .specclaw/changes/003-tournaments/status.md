@@ -2,7 +2,7 @@
 
 **Change:** 003-tournaments
 **Started:** 2026-12-24
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-26
 
 ## Progress
 
@@ -13,7 +13,8 @@
 | Design | - | - |
 | Tasks | - | - |
 | Build | - | - |
-| Verify | - | - |
+| Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/8 |
 
 ## Task Progress
 

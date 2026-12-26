@@ -158,6 +158,7 @@ test('a player can be on one side only, and archived teams and players are not o
 });
 
 test('a saved match is checked again at Start, and the toss belongs to its teams (AC-9, AC-72)', async ({ page }) => {
+  test.setTimeout(60_000); // About 90 steps: 12 s on an idle computer, more than 30 s on a loaded one.
   await newMatch(page, [['Red Lions', ['Rita One', 'Rosa Two']], ['Blue Bears', ['Bea One', 'Bel Two']]]);
   await page.goto('/match?new=1');
   await page.getByLabel('Team 1', { exact: true }).selectOption('Red Lions');
