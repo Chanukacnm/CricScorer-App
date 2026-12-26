@@ -1,4 +1,4 @@
-# Tasks: New match setup with playing XI and toss
+# Tasks: Match setup, save path and toss
 
 **Change:** 007-match-setup
 **Created:** 2026-12-25
@@ -6,33 +6,19 @@
 
 ## Summary
 
-One PR of about 390 production lines (cap 400). Starts after: 006. Every task carries its own tests.
+One PR of about 160 changed lines (cap 400). Starts after: 006. Split from 007 on 2026-12-26, by the rule in `002-match-scoring-v2/design.md` (Risks): both parts together are about 520 changed lines, over the 400-line cap.
 
 ## Tasks
 
 ### Wave 1
 
-- [ ] `T37` — Setup steps 1 and 2: teams, details, save for later, playing XI, captain, keeper; new team and player inside the setup (AC-9, AC-70, AC-71, AC-72, AC-73, AC-90)
-  - Files: app/match/page.tsx, components/match-setup/Wizard.tsx, components/match-setup/TeamStep.tsx, components/match-setup/XiStep.tsx, components/Setup.tsx, lib/db/repo.ts, lib/db/repo.test.ts, e2e/match-setup.spec.ts, e2e/match-form.spec.ts
-  - Estimate: large
-  - Kind: frontend
-  - Lines: about 290 production lines
-  - Context: 47400
+- [x] `T37` — Save path of the setup with its rules, and the checks of the steps (AC-9 part, AC-70 part, AC-90)
+  - Files: lib/db/repo.ts, lib/db/matchStore.ts, lib/db/matchStore.test.ts, lib/db/legacy.ts, lib/db/legacy.test.ts, components/match-setup/draft.ts, components/match-setup/draft.test.ts
+  - Estimate: medium
+  - Kind: backend
 
-- [ ] `T38` — Toss step, start of the match, toss line on the scorecard (AC-10)
-  - Files: components/match-setup/TossStep.tsx, components/match-setup/Wizard.tsx, lib/db/matchStore.ts, lib/domain/engine.ts, lib/domain/engine.test.ts, components/scoring/Scorecard.tsx, e2e/match-setup.spec.ts, e2e/helpers.ts, e2e/offline.spec.ts
+- [x] `T38` — Toss in the engine and on the scorecard, opening batters and undo on the pad (AC-10 part, AC-96)
+  - Files: lib/domain/engine.ts, lib/domain/engine.test.ts, lib/domain/actions.ts, lib/domain/actions.test.ts, components/scoring/Pad.tsx, components/scoring/Scorer.tsx, components/scoring/Scorecard.tsx, e2e/opening.spec.ts
   - Estimate: medium
   - Kind: frontend
-  - Lines: about 100 production lines
-  - Context: 38000
   - Depends: T37
-
----
-
-## Legend
-
-- `[ ]` Pending
-- `[~]` In Progress
-- `[x]` Complete
-- `[!]` Failed
-- `[>]` Deferred

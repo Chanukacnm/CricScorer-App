@@ -2,7 +2,7 @@
 
 **Change:** 007-match-setup
 **Started:** 2026-12-25
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-26
 
 ## Progress
 
@@ -12,8 +12,9 @@
 | Spec | ✅ Done |  |
 | Design | - | - |
 | Tasks | ✅ Done |  |
-| Build | - | - |
-| Verify | - | - |
+| Build | 🔨 In-progress |  |
+| Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/5 |
 
 ## Task Progress
 

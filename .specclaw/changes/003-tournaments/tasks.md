@@ -6,7 +6,7 @@
 
 ## Summary
 
-First plan, moved from 001. The first task needs changes 002 and 006 to 013 to be merged and deployed. `/specclaw:plan` must split this list into smaller PRs before the build.
+First plan, moved from 001. The first task needs changes 002, 006, 007 and 014 to be merged and deployed (order chosen by the user on 2026-12-26). `/specclaw:plan` must split this list into smaller PRs before the build.
 
 ## Tasks
 

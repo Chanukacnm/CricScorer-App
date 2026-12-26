@@ -1,4 +1,4 @@
-import { calc, dismissal, extrasTotal, ovs, rate, resultText, type State } from '@/lib/domain/engine';
+import { calc, dismissal, extrasTotal, ovs, rate, resultText, tossText, type State } from '@/lib/domain/engine';
 
 const BAT_COLS = ['Batter', 'Dismissal', 'R', 'B', '4s', '6s', 'SR'];
 
@@ -7,6 +7,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
   return (
     <section>
       {m.result && <p className="result">{resultText(m.result)}</p>}
+      {m.cfg.toss && <p className="note">{tossText(m.cfg)}</p>}
       <div className="row" style={{ marginBottom: 18 }}>
         <button className="btn" onClick={onCopy}>Copy scorecard as text</button>
         <span className="note" role="status">{copyMsg}</span>

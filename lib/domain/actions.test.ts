@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { legacyEvents } from '../db/legacy';
 import { Game, rows, setup, uuid } from './__tests__/kit';
-import { bowlerBlocked, bringIn, openers, playBall, quota, setBowler, swapStrike, undoEvents } from './actions';
+import { bowlerBlocked, bringIn, playBall, quota, setBowler, swapStrike, undoEvents } from './actions';
 import { calc, cardText, chipLabel, desc, replay, type Setup, type State } from './engine';
 import * as old from './scoring';
 import type { Dismissal } from './types';
@@ -190,8 +190,14 @@ describe('undo (AC-65)', () => {
     expect(g.remove(undoEvents(g.events)).state).toEqual(before);
   });
 
-  it('has nothing to remove before the first ball', () => {
-    expect(undoEvents(ready().g.events)).toEqual([]);
+  it('takes back the last choice before the first ball, one at a time', () => {
+    const { g } = ready();
+    for (const kind of ['bowler_change', 'batter_in', 'batter_in']) {
+      const gone = undoEvents(g.events);
+      expect(gone.map((e) => e.kind)).toEqual([kind]);
+      g.remove(gone);
+    }
+    expect([g.inn.st, g.inn.ns, g.inn.bw, undoEvents(g.events)]).toEqual([null, null, null, []]);
   });
 });
 
@@ -259,20 +265,4 @@ it('replays a match of 700 events in under 100 ms (AC-66)', () => {
     return performance.now() - t;
   }).sort((x, y) => x - y);
   expect(times[2]).toBeLessThan(100);
-});
-
-describe('AC-67: the 2nd innings opens as in M1', () => {
-  it('brings in the first two of the XI once, and Undo of the last ball takes them out again', () => {
-    const g = new Game(setup({ overs: 1 }, 2));
-    expect(openers(g.state)).toEqual([]);
-    g.add(bringIn(g.state, uuid(100)));
-    g.add(bringIn(g.state, uuid(101))).add(setBowler(g.state, uuid(200)));
-    expect(openers(g.state)).toEqual([]);
-    const before = g.state;
-    g.add(playBall(g.state, { runs: 0, extra: 'none', boundary: false, wicket: { type: 'bowled', playerOut: uuid(100) } }));
-    g.add(openers(g.state));
-    expect([g.inn.bat, g.inn.st, g.inn.ns, openers(g.state)]).toEqual(['B', 0, 1, []]);
-    g.remove(undoEvents(g.events));
-    expect(g.state).toEqual(before);
-  });
 });

@@ -1,6 +1,6 @@
 # Project Context
 
-_Last updated: 2026-12-26 (change 006-scorer-on-new-engine)._
+_Last updated: 2026-12-26 (change 007-match-setup)._
 
 ## Architecture Overview
 
@@ -21,6 +21,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 ## Key Patterns
 
 - Every write goes through `lib/db/repo.ts`, which validates with the shared zod schemas and adds an outbox row.
+- A match setup is saved only with `saveSetup`; `assertMatchRules` in `repo.ts` refuses wrong teams, players and toss.
 - Match events are append-only. Undo sets `deletedAt` on the last live event.
 - Scoring rules are checked when an action is made, not on replay, so old stored matches always open. Replay throws `MatchDataError` (match id, event `seq`) only for events that cannot be applied.
 - Version 1 stores "new batter, then swap" as two `batter_in` events. Replay must keep accepting that.
@@ -44,6 +45,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Recent Decisions
 
+- 2026-12-26: The user chose the order: match setup (007, 014), tournaments (003), player stats (004), then the scoring extras (008 to 013).
 - 2026-12-25: M2 is nine small changes (002, 006 to 013). The old and new engines are compared on 200 random matches until 013 removes the old one.
 - 2026-12-25: A fielder is never guessed. Only a stumping uses the stored keeper by default.
 - 2026-12-24: The platform plan was split into changes 001–005, one per milestone. 002–005 are built as smaller PRs.

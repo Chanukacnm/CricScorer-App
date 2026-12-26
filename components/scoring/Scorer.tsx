@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { openers, playBall, undoEvents } from '@/lib/domain/actions';
+import { playBall, undoEvents } from '@/lib/domain/actions';
 import { cardText, pl, replay, type Extra, type State } from '@/lib/domain/engine';
 import type { Dismissal, EventDraft, MatchEvent } from '@/lib/domain/types';
 import { markUndone, toRows, type Change, type StoredMatch } from '@/lib/db/matchStore';
@@ -86,17 +86,8 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
   };
 
   const act: Actions['act'] = action => run(now => {
-    let { events, m } = now;
-    const add: MatchEvent[] = [];
-    // The ball that ends the 1st innings also brings in the openers, so Undo removes them with it.
-    for (const make of [action, openers]) {
-      const rows = toRows(matchId, events, make(m));
-      if (!rows.length) continue;
-      add.push(...rows);
-      events = [...events, ...rows];
-      m = replay(m.cfg, events);
-    }
-    return { events, m, change: { add } };
+    const add = toRows(matchId, now.events, action(now.m)), events = [...now.events, ...add];
+    return { events, m: replay(now.m.cfg, events), change: { add } };
   });
 
   const pad: Actions = {

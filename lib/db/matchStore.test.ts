@@ -4,7 +4,8 @@ import { calc, cardText } from '../domain/engine';
 import * as v1 from '../domain/scoring';
 import { newMatch, sampleMatch } from '../domain/scoring';
 import { loadLegacyMatch, saveLegacyMatch, StaleMatchError } from './legacy';
-import { loadMatch, saveAction, toRows, type StoredMatch } from './matchStore';
+import { loadMatch, saveAction, saveSetup, toRows, type MatchSetup, type StoredMatch } from './matchStore';
+import { create, update } from './repo';
 import { deleteDb, getDb } from './schema';
 
 beforeEach(() => deleteDb());
@@ -113,5 +114,59 @@ describe('AC-89: a refused save writes nothing', () => {
       await expect(saveAction(id, was.version, { add: [{ ...row, ...wrong }] })).rejects.toThrow(/not the next event/);
     await expect(saveAction(id, was.version, { undo: was.events[0].id })).rejects.toThrow(/only the last action/);
     expect(await rows()).toEqual(before);
+  });
+});
+
+describe('match setup', () => {
+  /** Two teams with two players each. No captain, keeper or toss yet. */
+  async function twoTeams(): Promise<MatchSetup> {
+    const team = (name: string, shortName: string) => create('teams', { name, shortName, colour: '#1e88e5', logoPath: null });
+    const player = (fullName: string) => create('players', { fullName, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
+    const [a, b, p1, p2, q1, q2] = [await team('Reds', 'RED'), await team('Blues', 'BLU'), await player('Ann'), await player('Bob'), await player('Cat'), await player('Dan')];
+    return {
+      teamA: a.id, teamB: b.id, xiA: [p1.id, p2.id], xiB: [q1.id, q2.id], overs: 5, ballType: 'tennis', ground: null, startsAt: null,
+      tossWinner: null, tossDecision: null, captainA: null, captainB: null, keeperA: null, keeperB: null,
+    };
+  }
+  const done = (s: MatchSetup): MatchSetup => ({ ...s, tossWinner: s.teamA, tossDecision: 'bowl', captainA: s.xiA[0], keeperA: s.xiA[1], captainB: s.xiB[0], keeperB: s.xiB[0] });
+
+  it('is saved for later, then started once; the toss decides who bats (AC-10, AC-70)', async () => {
+    const s = await twoTeams();
+    const id = await saveSetup(null, { ...s, xiA: [], xiB: [] }, 'scheduled');
+    expect(await getDb().matches.get(id)).toMatchObject({ status: 'scheduled', xiA: [], tossWinner: null });
+    expect(await saveSetup(id, done(s), 'live')).toBe(id);
+    const { m } = (await loadMatch(id))!;
+    for (const part of [{ xiA: [s.xiA[0]], keeperA: null }, { xiB: [], captainB: null, keeperB: null }, { tossWinner: null }, { tossDecision: null }])
+      await expect(saveSetup(null, { ...done(s), ...part }, 'live')).rejects.toThrow('before you start');
+    expect([m.inn[0].bat, m.cfg.toss, m.cfg.teams.A.keeper]).toEqual(['B', { winner: 'A', decision: 'bowl' }, s.xiA[1]]);
+    const before = await rows();
+    await expect(saveSetup(id, done(s), 'live')).rejects.toThrow('already started');
+    await expect(saveSetup(crypto.randomUUID(), done(s), 'live')).rejects.toThrow('already started or removed');
+    expect(await rows()).toEqual(before);
+  });
+
+  it('AC-90 (SR-23): the save refuses a match that breaks a rule, new or changed, and writes nothing', async () => {
+    const s = done(await twoTeams()), saved = await saveSetup(null, s, 'scheduled'), before = await rows();
+    const wrong: [Partial<MatchSetup>, string][] = [
+      [{ teamB: s.teamA }, 'two different teams'],
+      [{ xiA: [...s.xiA, s.xiA[0]] }, 'only once'],
+      [{ xiB: [...s.xiB, s.xiA[0]] }, 'only once'],
+      ...(['captainA', 'keeperA'] as const).map((f): [Partial<MatchSetup>, string] => [{ [f]: s.xiB[0] }, 'must be in the playing XI']),
+      ...(['captainB', 'keeperB'] as const).map((f): [Partial<MatchSetup>, string] => [{ [f]: s.xiA[0] }, 'must be in the playing XI']),
+      [{ tossWinner: crypto.randomUUID() }, 'toss winner'],
+    ];
+    for (const [patch, why] of wrong) {
+      await expect(saveSetup(null, { ...s, ...patch }, 'live'), why).rejects.toThrow(why);
+      await expect(saveSetup(saved, { ...s, ...patch }, 'live'), why).rejects.toThrow(why);
+      await expect(update('matches', saved, patch), why).rejects.toThrow(why);
+    }
+    expect(await rows()).toEqual(before);
+  });
+
+  it('an old match that breaks a rule can still be finished', async () => {
+    const s = await twoTeams(), id = await saveSetup(null, done(s), 'live');
+    const row = (await getDb().matches.get(id))!;
+    await getDb().matches.put({ ...row, xiB: [s.xiB[0], s.xiA[0]] }); // M1 could store a player on both sides
+    expect((await update('matches', id, { status: 'completed', result: { kind: 'tie', text: 'Match tied' } })).status).toBe('completed');
   });
 });
