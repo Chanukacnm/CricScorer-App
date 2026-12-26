@@ -10,9 +10,9 @@ test('opening choices can be undone, and the scorer chooses the openers of the 2
 
   // A wrong opening bowler and a wrong second batter are taken back, one at a time.
   const choose = (name: string) => page.locator('.opts').getByRole('button', { name: new RegExp(`^${name}`) }).click();
-  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const undo = page.getByRole('button', { name: 'Undo last choice' });
   await choose('Bea One');
-  await undo.click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Opening bowler · Team 2' })).toBeVisible();
   await undo.click();
   await expect(page.getByRole('heading', { name: 'Opening batters · Team 1' })).toBeVisible();
@@ -26,6 +26,7 @@ test('opening choices can be undone, and the scorer chooses the openers of the 2
   await page.getByRole('button', { name: 'Confirm wicket' }).click();
   await expect(page.getByRole('heading', { name: 'Opening batters · Team 2' })).toBeVisible();
   await expect(page.getByText('Who faces the first ball?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo last ball' })).toBeVisible();
   await choose('Bri Three');
   await choose('Bea One');
   await choose('Ann One');
@@ -35,6 +36,6 @@ test('opening choices can be undone, and the scorer chooses the openers of the 2
   await expect(page.locator('td.strike')).toHaveText('Bri Three');
 
   // Undo before the first ball of the 2nd innings takes back the last ball of the 1st.
-  await undo.click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.board')).toContainText('Team 1 · 1st innings');
 });

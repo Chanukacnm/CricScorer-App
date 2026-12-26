@@ -12,12 +12,12 @@ One PR of about 160 changed lines (cap 400). Starts after: 006. Split from 007 o
 
 ### Wave 1
 
-- [ ] `T37` — Save path of the setup with its rules, and the checks of the steps (AC-9 part, AC-70 part, AC-90)
-  - Files: lib/db/repo.ts, lib/db/matchStore.ts, lib/db/matchStore.test.ts, components/match-setup/draft.ts, components/match-setup/draft.test.ts
+- [x] `T37` — Save path of the setup with its rules, and the checks of the steps (AC-9 part, AC-70 part, AC-90)
+  - Files: lib/db/repo.ts, lib/db/matchStore.ts, lib/db/matchStore.test.ts, lib/db/legacy.ts, lib/db/legacy.test.ts, components/match-setup/draft.ts, components/match-setup/draft.test.ts
   - Estimate: medium
   - Kind: backend
 
-- [ ] `T38` — Toss in the engine and on the scorecard, opening batters and undo on the pad (AC-10 part, AC-96)
+- [x] `T38` — Toss in the engine and on the scorecard, opening batters and undo on the pad (AC-10 part, AC-96)
   - Files: lib/domain/engine.ts, lib/domain/engine.test.ts, lib/domain/actions.ts, lib/domain/actions.test.ts, components/scoring/Pad.tsx, components/scoring/Scorer.tsx, components/scoring/Scorecard.tsx, e2e/opening.spec.ts
   - Estimate: medium
   - Kind: frontend

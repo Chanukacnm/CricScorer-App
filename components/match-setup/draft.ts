@@ -45,11 +45,13 @@ export function problem(step: Step, d: Draft, names: Record<TeamKey, string>, of
     if (!shape.overs.safeParse(Number(d.overs)).success) return 'Overs must be a whole number from 1 to 50.';
     if (!shape.ground.safeParse(d.ground.trim() || null).success) return 'The ground can have at most 60 characters.';
   }
+  if (step === 'teams' && d.startsAt && !/^\d{4}-\d\d-\d\dT/.test(d.startsAt)) return 'The date is not valid.';
+  if (step === 'xi' && d.A.xi.some((id) => d.B.xi.includes(id))) return 'A player can be in only one of the two teams.';
   if (step === 'xi') for (const k of ['A', 'B'] as const) {
     if (d[k].xi.length < 2) return `Choose at least 2 players for ${names[k]}.`;
     if (d[k].xi.length > MAX_XI) return `${names[k]} can have at most ${MAX_XI} players.`;
-    if (!d[k].captain) return `Choose the captain of ${names[k]}.`;
-    if (!d[k].keeper) return `Choose the wicket-keeper of ${names[k]}.`;
+    if (!d[k].xi.includes(d[k].captain)) return `Choose the captain of ${names[k]}.`;
+    if (!d[k].xi.includes(d[k].keeper)) return `Choose the wicket-keeper of ${names[k]}.`;
   }
   if (step === 'toss' && (!d.toss || !d.decision)) return 'Choose who won the toss and what they chose.';
   return '';

@@ -12,7 +12,7 @@ The part of the new match setup without screens: the rules of the save, the toss
 
 See `design.md`.
 
-Files: `lib/db/repo.ts`, `lib/db/matchStore.ts`, `lib/db/matchStore.test.ts`, `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `components/match-setup/draft.ts`, `components/match-setup/draft.test.ts`, `components/scoring/Pad.tsx`, `components/scoring/Scorer.tsx`, `components/scoring/Scorecard.tsx`, `e2e/opening.spec.ts`
+Files: `lib/db/repo.ts`, `lib/db/matchStore.ts`, `lib/db/matchStore.test.ts`, `lib/db/legacy.ts`, `lib/db/legacy.test.ts`, `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `components/match-setup/draft.ts`, `components/match-setup/draft.test.ts`, `components/scoring/Pad.tsx`, `components/scoring/Scorer.tsx`, `components/scoring/Scorecard.tsx`, `e2e/opening.spec.ts`
 
 ## Requirements
 

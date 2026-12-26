@@ -136,6 +136,8 @@ describe('match setup', () => {
     expect(await getDb().matches.get(id)).toMatchObject({ status: 'scheduled', xiA: [], tossWinner: null });
     expect(await saveSetup(id, done(s), 'live')).toBe(id);
     const { m } = (await loadMatch(id))!;
+    for (const part of [{ xiA: [s.xiA[0]], keeperA: null }, { xiB: [], captainB: null, keeperB: null }, { tossWinner: null }, { tossDecision: null }])
+      await expect(saveSetup(null, { ...done(s), ...part }, 'live')).rejects.toThrow('before you start');
     expect([m.inn[0].bat, m.cfg.toss, m.cfg.teams.A.keeper]).toEqual(['B', { winner: 'A', decision: 'bowl' }, s.xiA[1]]);
     const before = await rows();
     await expect(saveSetup(id, done(s), 'live')).rejects.toThrow('already started');
@@ -146,7 +148,7 @@ describe('match setup', () => {
   it('AC-90 (SR-23): the save refuses a match that breaks a rule, new or changed, and writes nothing', async () => {
     const s = done(await twoTeams()), saved = await saveSetup(null, s, 'scheduled'), before = await rows();
     const wrong: [Partial<MatchSetup>, string][] = [
-      [{ teamB: s.teamA, tossWinner: null }, 'two different teams'],
+      [{ teamB: s.teamA }, 'two different teams'],
       [{ xiA: [...s.xiA, s.xiA[0]] }, 'only once'],
       [{ xiB: [...s.xiB, s.xiA[0]] }, 'only once'],
       ...(['captainA', 'keeperA'] as const).map((f): [Partial<MatchSetup>, string] => [{ [f]: s.xiB[0] }, 'must be in the playing XI']),

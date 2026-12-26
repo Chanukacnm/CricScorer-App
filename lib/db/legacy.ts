@@ -278,7 +278,8 @@ async function insertLegacy(m: LegacyMatch, plan: PlanEvent[]): Promise<Match> {
     playerIds[key] = [];
     const squad = known ? (await listSquad(team.id)).map((e) => e.player) : [];
     for (const name of t.pl) {
-      const p = squad.find((x) => x.fullName === name) ?? await create('players', { fullName: name, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
+      // A player can be in both squads, but not on both sides of one match: then it is another person with that name.
+      const p = squad.find((x) => x.fullName === name && !playerIds.A.includes(x.id)) ?? await create('players', { fullName: name, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null });
       await addToSquad(team.id, p.id);
       playerIds[key].push(p.id);
     }

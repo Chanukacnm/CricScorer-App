@@ -13,7 +13,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   const T = m.cfg.teams;
   // Without a stored toss the first event says who bats first, so it must stay.
   const canUndo = liveEvents(s.events).length > (m.cfg.first ? 0 : 1);
-  const undoButton = canUndo && <div className="tools"><button onClick={pad.undo}>Undo</button></div>;
+  const undoButton = canUndo && <div className="tools"><button onClick={pad.undo}>Undo last {m.inn[0].ev.length ? 'ball' : 'choice'}</button></div>;
 
   if (m.result) {
     return (

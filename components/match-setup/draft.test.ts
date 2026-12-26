@@ -21,11 +21,14 @@ describe('checks of the setup steps (AC-9)', () => {
     expect(why('teams', { B: newSide(id(1)) })).toBe('Choose two different teams.');
     for (const overs of ['', '0', '51', '2.5', 'ten']) expect(why('teams', { overs }), overs).toMatch(/^Overs must/);
     for (const overs of ['1', '50']) expect(why('teams', { overs })).toBe('');
+    expect(why('teams', { startsAt: '202612-01-01T10:00' })).toBe('The date is not valid.');
     expect(why('teams', { ground: 'x'.repeat(61) })).toMatch(/at most 60/);
   });
   it('refuses a short or long XI, and a missing captain or keeper', () => {
     expect(why('xi', { B: { ...good.B, xi: [id(21)] } })).toBe('Choose at least 2 players for Blues.');
     expect(why('xi', { A: { ...good.A, xi: Array.from({ length: 16 }, (_, i) => id(30 + i)) } })).toBe('Reds can have at most 15 players.');
+    expect(why('xi', { B: { ...good.B, xi: [id(21), id(11)] } })).toBe('A player can be in only one of the two teams.');
+    expect(why('xi', { A: { ...good.A, captain: id(99) } })).toBe('Choose the captain of Reds.');
     expect(why('xi', { A: { ...good.A, captain: '' } })).toBe('Choose the captain of Reds.');
     expect(why('xi', { B: { ...good.B, keeper: '' } })).toBe('Choose the wicket-keeper of Blues.');
   });

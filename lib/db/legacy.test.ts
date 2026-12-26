@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addBall, calc, newMatch, sampleMatch, type Match as LegacyMatch } from '../domain/scoring';
 import { deleteDb, getDb } from './schema';
-import { listActive, listEvents } from './repo';
+import { addToSquad, listActive, listEvents } from './repo';
 import { deriveShortName, LEGACY_KEY, LegacyMigrationError, migrateLegacy, MIGRATED_KEY, loadLegacyMatch, saveLegacyMatch, StaleMatchError, syncLegacyMatch, toLegacyMatch } from './legacy';
 
 /** In-memory stand-in for window.localStorage. */
@@ -251,4 +251,14 @@ describe('an old tab that keeps scoring after the move', () => {
     expect(summary(await rebuild(second!))).toEqual(summary(m));
     expect((await rowCounts()).slice(0, 4)).toEqual([2, 22, 22, 2]);
   });
+});
+
+it('a player in both squads and typed on both sides becomes two players, so the match can start', async () => {
+  const cfg = (A: string[], B: string[]) => newMatch({ teams: { A: { name: 'Reds', pl: A }, B: { name: 'Blues', pl: B } }, overs: 1, first: 'A' });
+  await saveLegacyMatch(cfg(['Ravi', 'Ann'], ['Bea', 'Cat']));
+  const db = getDb(), [ravi] = (await listActive('players')).filter((p) => p.fullName === 'Ravi');
+  await addToSquad((await listActive('teams')).find((t) => t.name === 'Blues')!.id, ravi.id);
+  const m = (await db.matches.get(await saveLegacyMatch(cfg(['Ravi', 'Ann'], ['Ravi', 'Bea']))))!;
+  expect(m.xiA[0]).toBe(ravi.id);
+  expect(new Set([...m.xiA, ...m.xiB]).size).toBe(4);
 });

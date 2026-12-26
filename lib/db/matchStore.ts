@@ -79,6 +79,10 @@ export type MatchSetup = Pick<NewRow<'matches'>, 'teamA' | 'teamB' | 'overs' | '
 
 /** Stores a match setup, to continue later or to start scoring. `id` is a match saved before, or null. Returns the id. */
 export async function saveSetup(id: string | null, setup: MatchSetup, status: 'scheduled' | 'live'): Promise<string> {
+  // A live match without these could not be opened again.
+  const { tossWinner, tossDecision, xiA, xiB } = setup;
+  if (status === 'live' && (!tossWinner || !tossDecision || xiA.length < 2 || xiB.length < 2))
+    throw new Error('Choose at least 2 players for each team and the toss before you start.');
   const db = getDb();
   return db.transaction('rw', db.matches, db.outbox, async () => {
     if (id === null) return (await create('matches', {
