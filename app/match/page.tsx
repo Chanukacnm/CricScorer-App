@@ -1,32 +1,16 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { StorageUnavailableError } from '@/lib/db/schema';
-import { saveLegacyMatch } from '@/lib/db/legacy';
 import { loadMatch } from '@/lib/db/matchStore';
-import { newMatch, sampleMatch } from '@/lib/scoring';
+import { get } from '@/lib/db/repo';
 import Scorer from '@/components/scoring/Scorer';
-import Setup, { defaultDraft, type Draft } from '@/components/Setup';
+import Wizard from '@/components/match-setup/Wizard';
 
-function NewMatch() {
-  const router = useRouter();
-  const [draft, setDraft] = useState<Draft>(defaultDraft);
-  const [err, setErr] = useState('');
-  return (
-    <main className="band">
-      <div className="wrap">
-        {err && <p className="errbar" role="alert">{err}</p>}
-        <Setup draft={draft}
-          onDraft={(id, v) => setDraft(d => ({ ...d, [id]: v }))}
-          onStart={cfg => saveLegacyMatch(newMatch(cfg)).then(id => router.push(`/match?id=${id}`)).catch(e => setErr(`Could not create the match. ${e instanceof Error ? e.message : String(e)}`))}
-          onSample={() => saveLegacyMatch(sampleMatch()).then(id => router.push(`/match?id=${id}`)).catch(e => setErr(`Could not load the sample match. ${e instanceof Error ? e.message : String(e)}`))} />
-      </div>
-    </main>
-  );
-}
+const Band = ({ children }: { children: ReactNode }) => <main className="band"><div className="wrap">{children}</div></main>;
 
 function Message({ title, text }: { title: string; text: string }) {
   return (
@@ -44,17 +28,20 @@ function MatchView({ id }: { id: string }) {
   // One query reads the match, its events, teams and players, so they always agree.
   const data = useLiveQuery(async () => {
     try {
+      const match = await get('matches', id);
+      if (match?.status === 'scheduled' && match.deletedAt === null) return { match, stored: null, error: null };
       const stored = await loadMatch(id);
-      return stored && { stored, error: null };
+      return stored && { match: null, stored, error: null };
     } catch (e) {
       if (e instanceof StorageUnavailableError) throw e;
       console.error('CricScorer: could not open match', id, e);
-      return { stored: null, error: e instanceof Error ? e.message : String(e) };
+      return { match: null, stored: null, error: e instanceof Error ? e.message : String(e) };
     }
   }, [id]);
 
   if (data === undefined) return <Message title="Loading match" text="Opening the match from this device." />;
   if (data === null) return <Message title="Match not found" text="This match is not on this device. It may have been removed." />;
+  if (data.match) return <Band><Wizard key={id} match={data.match} /></Band>;
   if (data.error !== null || data.stored === null) return <Message title="This match cannot be shown" text={data.error ?? 'Unknown error.'} />;
   return <Scorer key={id} matchId={id} stored={data.stored} />;
 }
@@ -62,7 +49,7 @@ function MatchView({ id }: { id: string }) {
 function MatchPage() {
   const sp = useSearchParams();
   const id = sp.get('id');
-  if (sp.get('new')) return <NewMatch />;
+  if (sp.get('new')) return <Band><Wizard /></Band>;
   if (!id) return <Message title="Match not found" text="No match was chosen." />;
   return <MatchView id={id} />;
 }

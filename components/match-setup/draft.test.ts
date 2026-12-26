@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newSide, problem, toDraft, toSetup, type Draft } from './draft';
+import { newSide, problem, toDraft, tooMany, toSetup, type Draft } from './draft';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const names = { A: 'Reds', B: 'Blues' }, offered = [id(1), id(2)];
@@ -29,8 +29,14 @@ describe('checks of the setup steps (AC-9)', () => {
     expect(why('xi', { A: { ...good.A, xi: Array.from({ length: 16 }, (_, i) => id(30 + i)) } })).toBe('Reds can have at most 15 players.');
     expect(why('xi', { B: { ...good.B, xi: [id(21), id(11)] } })).toBe('A player can be in only one of the two teams.');
     expect(why('xi', { A: { ...good.A, captain: id(99) } })).toBe('Choose the captain of Reds.');
+    expect(why('xi', { A: { ...good.A, keeper: id(99) } })).toBe('Choose the wicket-keeper of Reds.');
     expect(why('xi', { A: { ...good.A, captain: '' } })).toBe('Choose the captain of Reds.');
     expect(why('xi', { B: { ...good.B, keeper: '' } })).toBe('Choose the wicket-keeper of Blues.');
+  });
+  it('save for later refuses only an XI that is too long', () => {
+    const xi = (n: number) => Array.from({ length: n }, (_, i) => id(30 + i));
+    expect(tooMany({ ...good, B: { ...good.B, xi: xi(16) } }, names)).toBe('Blues can have at most 15 players.');
+    expect([0, 1, 15].map((n) => tooMany({ ...good, B: { ...good.B, xi: xi(n) } }, names))).toEqual(['', '', '']);
   });
   it('refuses a toss that is not complete', () => {
     expect([why('toss', { toss: '' }), why('toss', { decision: '' })]).toEqual(Array(2).fill('Choose who won the toss and what they chose.'));

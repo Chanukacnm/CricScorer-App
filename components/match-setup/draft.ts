@@ -36,6 +36,12 @@ export const toSetup = (d: Draft): MatchSetup => ({
   tossWinner: d.toss ? d[d.toss].team : null, tossDecision: d.decision || null,
 });
 
+/** A squad can have more players than a playing XI. Such a match cannot be saved, also not for later. */
+export function tooMany(d: Draft, names: Record<TeamKey, string>): string {
+  const k = (['A', 'B'] as const).find((s) => d[s].xi.length > MAX_XI);
+  return k ? `${names[k]} can have at most ${MAX_XI} players.` : '';
+}
+
 /** Why this step is not complete, or '' when it is. `offered` are the teams that can be chosen. */
 export function problem(step: Step, d: Draft, names: Record<TeamKey, string>, offered: string[]): string {
   const { shape } = matchSchema;
@@ -47,9 +53,9 @@ export function problem(step: Step, d: Draft, names: Record<TeamKey, string>, of
   }
   if (step === 'teams' && d.startsAt && !/^\d{4}-\d\d-\d\dT/.test(d.startsAt)) return 'The date is not valid.';
   if (step === 'xi' && d.A.xi.some((id) => d.B.xi.includes(id))) return 'A player can be in only one of the two teams.';
+  if (step === 'xi' && tooMany(d, names)) return tooMany(d, names);
   if (step === 'xi') for (const k of ['A', 'B'] as const) {
     if (d[k].xi.length < 2) return `Choose at least 2 players for ${names[k]}.`;
-    if (d[k].xi.length > MAX_XI) return `${names[k]} can have at most ${MAX_XI} players.`;
     if (!d[k].xi.includes(d[k].captain)) return `Choose the captain of ${names[k]}.`;
     if (!d[k].xi.includes(d[k].keeper)) return `Choose the wicket-keeper of ${names[k]}.`;
   }

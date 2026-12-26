@@ -27,13 +27,15 @@ export default function Home() {
     <li key={m.id}>
       <Link className="mcard" href={`/match?id=${m.id}`}>
         <b>{name(m.teamA)} v {name(m.teamB)}</b>
-        <span className="note">{m.overs} overs a side · {resultText(m) ?? 'In progress'}</span>
-        <span className="btn pri">{m.status === 'completed' ? 'View' : 'Resume'}</span>
+        <span className="note">{m.overs} overs a side · {resultText(m) ?? (m.status === 'scheduled' ? 'Not started' : 'In progress')}</span>
+        <span className="btn pri">{m.status === 'completed' ? 'View' : m.status === 'scheduled' ? 'Set up' : 'Resume'}</span>
       </Link>
     </li>
   );
 
-  const live = matches?.filter(m => m.status !== 'completed' && m.status !== 'abandoned') ?? [];
+  const live = matches?.filter(m => m.status === 'live') ?? [];
+  // The nearest date first, and matches without a date last ('9' sorts after every year).
+  const next = matches?.filter(m => m.status === 'scheduled').sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9')) ?? [];
   const done = matches?.filter(m => m.status === 'completed' || m.status === 'abandoned') ?? [];
 
   return (
@@ -52,6 +54,7 @@ export default function Home() {
           </section>
         )}
         {live.length > 0 && <section className="mt"><h2>Live matches</h2><ul className="mlist">{live.map(card)}</ul></section>}
+        {next.length > 0 && <section className="mt"><h2>Upcoming matches</h2><ul className="mlist">{next.map(card)}</ul></section>}
         {done.length > 0 && <section className="mt"><h2>Completed matches</h2><ul className="mlist">{done.map(card)}</ul></section>}
       </div>
     </main>
