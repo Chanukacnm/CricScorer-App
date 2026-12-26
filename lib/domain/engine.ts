@@ -5,8 +5,10 @@
 // open when a newer rule would refuse one of its balls. Only events that cannot be applied
 // at all stop the replay, with a MatchDataError.
 
-import { other, ovs, pl, type Extra, type TeamKey } from './scoring';
+import { extrasTotal, other, ovs, pl, rate, XN, type Extra, type TeamKey } from './scoring';
 import type { BallPayload, Dismissal, MatchEvent, MatchResult } from './types';
+
+export { extrasTotal, ovs, pl, rate, XN, type Extra };
 
 export interface Person { id: string; name: string }
 export interface Side { id: string; name: string; xi: Person[]; keeper: string | null }
@@ -227,4 +229,46 @@ export function dismissal(o: Out | null): string {
     case 'hit_wicket': return `hit wkt b ${o.bw}`;
     case 'run_out': return f ? `run out (${f})` : 'run out';
   }
+}
+
+/** Names of the ways to get out, in the order of the Wicket form. */
+export const WICKET_NAMES: Record<Dismissal, string> = {
+  bowled: 'Bowled', caught: 'Caught', caught_and_bowled: 'Caught and bowled', lbw: 'LBW',
+  run_out: 'Run out', stumped: 'Stumped', hit_wicket: 'Hit wicket',
+};
+
+export const resultText = (r: MatchResult) => ('text' in r ? r.text : r.reason);
+
+/** Short text and colour class of one ball. */
+export function chipLabel(e: Ball): { t: string; c: string } {
+  if (e.w) return { t: 'W', c: 'cw' };
+  if (e.x === 'wd' || e.x === 'nb') return { t: `${e.r ? e.r + 1 : ''}${e.x}`, c: 'cx' };
+  if (e.x) return { t: `${e.r}${e.x}`, c: 'cx' };
+  return { t: e.r === 0 ? '•' : String(e.r), c: e.r === 4 ? 'c4' : e.r === 6 ? 'c6' : '' };
+}
+
+/** What happened on a ball without a wicket, for the ball by ball list. */
+export function desc(e: Ball): string {
+  const hit = e.r === 4 ? 'FOUR' : e.r === 6 ? 'SIX' : pl(e.r, 'run');
+  switch (e.x) {
+    case 'wd': return e.r ? `wide, ${pl(e.r, 'run')} taken` : 'wide';
+    case 'nb': return e.r ? `no ball, ${hit} off the bat` : 'no ball';
+    case 'b': return pl(e.r, 'bye');
+    case 'lb': return pl(e.r, 'leg bye');
+    case null: return e.r ? hit : 'no run';
+  }
+}
+
+/** The whole scorecard as plain text, for copying. */
+export function cardText(s: State): string {
+  const T = s.cfg.teams;
+  let t = `${T.A.name} v ${T.B.name}, ${s.cfg.overs} overs\n`;
+  s.inn.forEach((inn, k) => {
+    const c = calc(s, k);
+    t += `\n${T[inn.bat].name} ${c.tot}/${c.wk} (${ovs(c.legal)} ov)\n`;
+    for (const i of c.order) t += `  ${c.B[i].n} ${dismissal(c.B[i].out)} ${c.B[i].r} (${c.B[i].b})\n`;
+    t += `  Extras ${extrasTotal(c.ext)}\n Bowling:\n`;
+    for (const w of c.W) if (w.bl || w.r) t += `  ${w.n} ${ovs(w.bl)}-${w.m}-${w.r}-${w.w}\n`;
+  });
+  return s.result ? `${t}\n${resultText(s.result)}\n` : t;
 }

@@ -1,12 +1,12 @@
-import { calc, dismissal, extrasTotal, ovs, rate, type Match } from '@/lib/scoring';
+import { calc, dismissal, extrasTotal, ovs, rate, resultText, type State } from '@/lib/domain/engine';
 
 const BAT_COLS = ['Batter', 'Dismissal', 'R', 'B', '4s', '6s', 'SR'];
 
-export default function Scorecard({ m, onCopy, copyMsg }: { m: Match; onCopy: () => void; copyMsg: string }) {
+export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: () => void; copyMsg: string }) {
   const T = m.cfg.teams;
   return (
     <section>
-      {m.result && <p className="result">{m.result}</p>}
+      {m.result && <p className="result">{resultText(m.result)}</p>}
       <div className="row" style={{ marginBottom: 18 }}>
         <button className="btn" onClick={onCopy}>Copy scorecard as text</button>
         <span className="note" role="status">{copyMsg}</span>
@@ -50,7 +50,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: Match; onCopy: ()
                 <thead><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>Econ</th></tr></thead>
                 <tbody>
                   {bowlers.length ? bowlers.map(w => (
-                    <tr key={w.n}><td className="n">{w.n}</td><td>{ovs(w.bl)}</td><td>{w.m}</td><td>{w.r}</td><td className="n">{w.w}</td><td>{rate(w.r, w.bl)}</td></tr>
+                    <tr key={w.id}><td className="n">{w.n}</td><td>{ovs(w.bl)}</td><td>{w.m}</td><td>{w.r}</td><td className="n">{w.w}</td><td>{rate(w.r, w.bl)}</td></tr>
                   )) : <tr><td colSpan={6} className="d">No overs bowled</td></tr>}
                 </tbody>
               </table>

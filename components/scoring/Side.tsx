@@ -1,7 +1,7 @@
-import { calc, desc, extrasTotal, ovs, rate, type Match } from '@/lib/scoring';
+import { calc, desc, extrasTotal, ovs, rate, WICKET_NAMES, type State } from '@/lib/domain/engine';
 import Chip from './Chip';
 
-export default function Side({ m }: { m: Match }) {
+export default function Side({ m }: { m: State }) {
   const k = m.inn.length - 1, inn = m.inn[k], c = calc(m, k);
   const batting = [inn.st, inn.ns].filter((i): i is number => i != null);
   const bw = inn.bw ?? (c.cur.b.length ? c.cur.bw : c.overs.at(-1)?.bw ?? null);
@@ -59,7 +59,7 @@ export default function Side({ m }: { m: Match }) {
               <span>
                 {l.bwn} to {l.btn},{' '}
                 <span className={l.e.w ? 'wk' : l.e.r >= 4 && !l.e.x ? 'hot' : ''}>
-                  {l.e.w ? `OUT! ${l.outn} ${l.e.w.t.toLowerCase()}` : desc(l.e)}
+                  {l.e.w ? `OUT! ${l.outn} ${WICKET_NAMES[l.e.w.t].toLowerCase()}` : desc(l.e)}
                 </span>
               </span>
             </li>

@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { StorageUnavailableError } from '@/lib/db/schema';
-import { loadLegacyMatch, saveLegacyMatch } from '@/lib/db/legacy';
+import { saveLegacyMatch } from '@/lib/db/legacy';
+import { loadMatch } from '@/lib/db/matchStore';
 import { newMatch, sampleMatch } from '@/lib/scoring';
 import Scorer from '@/components/scoring/Scorer';
 import Setup, { defaultDraft, type Draft } from '@/components/Setup';
@@ -43,7 +44,7 @@ function MatchView({ id }: { id: string }) {
   // One query reads the match, its events, teams and players, so they always agree.
   const data = useLiveQuery(async () => {
     try {
-      const stored = await loadLegacyMatch(id);
+      const stored = await loadMatch(id);
       return stored && { stored, error: null };
     } catch (e) {
       if (e instanceof StorageUnavailableError) throw e;

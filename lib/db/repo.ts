@@ -82,7 +82,7 @@ export class RecordNotFoundError extends Error {
   }
 }
 
-const now = () => new Date().toISOString();
+export const now = () => new Date().toISOString();
 
 export class DuplicateTeamNameError extends Error {
   constructor(name: string) {
@@ -104,14 +104,14 @@ export async function assertUniqueTeamName(db: CricScorerDB, team: Team): Promis
   if (clash) throw new DuplicateTeamNameError(team.name.trim());
 }
 
-function validate<T extends EntityTableName>(table: T, row: unknown): RowOf[T] {
+export function validate<T extends EntityTableName>(table: T, row: unknown): RowOf[T] {
   const parsed = schemaOf[table].safeParse(row);
   if (!parsed.success) throw new RowValidationError(table, parsed.error.issues);
   return parsed.data;
 }
 
 /** Writes a validated row plus its outbox entry. Call inside a transaction on (table, outbox). */
-async function put<T extends EntityTableName>(db: CricScorerDB, table: T, row: RowOf[T], op: OutboxEntry['op']) {
+export async function put<T extends EntityTableName>(db: CricScorerDB, table: T, row: RowOf[T], op: OutboxEntry['op']) {
   await db.table(table).put(row);
   await db.outbox.add({ table, id: row.id, op, payload: row, attempts: 0, createdAt: now() });
 }

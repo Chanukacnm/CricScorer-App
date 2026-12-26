@@ -153,6 +153,7 @@ test('pages still open offline after the browser is closed and opened again (AC-
       await again.close();
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    // Windows can hold a Chrome file for a moment after Chrome has closed.
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
   }
 });

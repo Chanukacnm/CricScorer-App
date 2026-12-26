@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { legacyEvents } from '../db/legacy';
 import { Game, rows, setup, uuid } from './__tests__/kit';
-import { bowlerBlocked, bringIn, playBall, quota, setBowler, swapStrike, undoEvents } from './actions';
-import { calc, replay, type Setup, type State } from './engine';
+import { bowlerBlocked, bringIn, openers, playBall, quota, setBowler, swapStrike, undoEvents } from './actions';
+import { calc, cardText, chipLabel, desc, replay, type Setup, type State } from './engine';
 import * as old from './scoring';
 import type { Dismissal } from './types';
 
@@ -16,6 +16,7 @@ const TYPE = Object.fromEntries(Object.entries(NAME).filter(([k]) => k !== 'caug
 // by design (the old engine put in the first two players), so it is compared only once a ball is bowled.
 const newView = (s: State) => ({
   result: s.result && 'text' in s.result ? s.result.text : null,
+  card: s.inn.every((i) => i.ev.length) ? cardText(s) : null,
   inn: s.inn.map((i, k) => {
     const c = calc(s, k), ball = (e: State['inn'][0]['ev'][0]) => [e.r, e.x, e.w && NAME[e.w.t], e.w && e.w.who, e.st, e.ns, e.bw];
     if (i.tot !== c.tot || i.wk !== c.wk || i.legal !== c.legal) throw new Error(`replay() and calc() differ in innings ${k + 1}`);
@@ -25,12 +26,13 @@ const newView = (s: State) => ({
       B: c.B.map((x) => [x.n, x.r, x.b, x.f, x.s, x.out && NAME[x.out.t], x.out && x.out.bw, i.ev.length ? x.in : null]),
       W: c.W.map(({ id: _id, ...w }) => w),
       overs: [...c.overs, c.cur].map((o) => [o.r, o.br, o.w, o.bw, o.b.map(ball)]),
-      log: c.log.map((l) => [l.ball, l.bwn, l.btn, l.outn]),
+      log: c.log.map((l) => [l.ball, l.bwn, l.btn, l.outn, chipLabel(l.e), l.e.w ? null : desc(l.e)]),
     };
   }),
 });
 const oldView = (m: old.Match) => ({
   result: m.result,
+  card: m.inn.every((i) => i.ev.length) ? old.cardText(m) : null,
   inn: m.inn.map((i, k) => {
     const c = old.calc(m, k), ball = (e: old.Ball) => [e.r, e.x, e.w && e.w.t, e.w && e.w.who, e.st, e.ns, e.bw];
     return {
@@ -39,7 +41,7 @@ const oldView = (m: old.Match) => ({
       B: c.B.map((x) => [x.n, x.r, x.b, x.f, x.s, x.out && x.out.t, x.out && x.out.bw, i.ev.length ? x.in : null]),
       W: c.W,
       overs: [...c.overs, c.cur].map((o) => [o.r, o.br, o.w, o.bw, o.b.map(ball)]),
-      log: c.log.map((l) => [l.ball, l.bwn, l.btn, l.outn]),
+      log: c.log.map((l) => [l.ball, l.bwn, l.btn, l.outn, old.chipLabel(l.e), l.e.w ? null : old.desc(l.e)]),
     };
   }),
 });
@@ -257,4 +259,20 @@ it('replays a match of 700 events in under 100 ms (AC-66)', () => {
     return performance.now() - t;
   }).sort((x, y) => x - y);
   expect(times[2]).toBeLessThan(100);
+});
+
+describe('AC-67: the 2nd innings opens as in M1', () => {
+  it('brings in the first two of the XI once, and Undo of the last ball takes them out again', () => {
+    const g = new Game(setup({ overs: 1 }, 2));
+    expect(openers(g.state)).toEqual([]);
+    g.add(bringIn(g.state, uuid(100)));
+    g.add(bringIn(g.state, uuid(101))).add(setBowler(g.state, uuid(200)));
+    expect(openers(g.state)).toEqual([]);
+    const before = g.state;
+    g.add(playBall(g.state, { runs: 0, extra: 'none', boundary: false, wicket: { type: 'bowled', playerOut: uuid(100) } }));
+    g.add(openers(g.state));
+    expect([g.inn.bat, g.inn.st, g.inn.ns, openers(g.state)]).toEqual(['B', 0, 1, []]);
+    g.remove(undoEvents(g.events));
+    expect(g.state).toEqual(before);
+  });
 });
