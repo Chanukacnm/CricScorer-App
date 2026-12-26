@@ -1,5 +1,4 @@
-import type { Match } from '../domain/scoring';
-import { loadLegacyMatch, syncLegacyMatch, type StoredMatch } from './legacy';
+import { loadMatch, saveAction, type Change, type StoredMatch } from './matchStore';
 
 interface Options {
   /** Some saves are waiting (true), or all are finished (false). */
@@ -8,14 +7,14 @@ interface Options {
    * A save failed. `stored` is what the database really holds, and the screen must show it.
    * It is null when the database could not be read either.
    */
-  onFailed: (stored: Match | null, cause: unknown) => void;
-  io?: { load: typeof loadLegacyMatch; sync: typeof syncLegacyMatch };
+  onFailed: (stored: StoredMatch | null, cause: unknown) => void;
+  io?: { load: typeof loadMatch; save: typeof saveAction };
 }
 
 /**
- * Saves the states of one open match, one at a time and in order. Every state was made from
- * the one before it, so when a save fails, all states made before the screen was put back
- * are dropped too. Saving them would undo balls from another tab.
+ * Saves the actions of one open match, one at a time and in order. Every action was made on
+ * the score before it, so when a save fails, all actions made before the screen was put back
+ * are dropped too. They belong to a score that was never stored.
  */
 export class MatchSaver {
   private queue: Promise<void> = Promise.resolve();
@@ -28,14 +27,14 @@ export class MatchSaver {
     private readonly opt: Options,
   ) {}
 
-  save(m: Match): Promise<void> {
+  save(change: Change): Promise<void> {
     const mine = this.batch;
-    const { load, sync } = this.opt.io ?? { load: loadLegacyMatch, sync: syncLegacyMatch };
+    const { load, save } = this.opt.io ?? { load: loadMatch, save: saveAction };
     if (this.pending++ === 0) this.opt.onSaving(true);
     this.queue = this.queue.then(async () => {
       if (mine === this.batch) {
         try {
-          this.version = await sync(this.matchId, m, this.version);
+          this.version = await save(this.matchId, this.version, change);
         } catch (cause) {
           let stored: StoredMatch | null = null;
           try {
@@ -45,9 +44,10 @@ export class MatchSaver {
           }
           // No await from here on: the new batch, the version and the screen change together.
           // A tap made during the read above was still made on the old screen, so it is dropped.
-          if (stored) this.version = stored.version;
+          // When it could not be read, the screen may be wrong: -1 refuses the next save, which reads it again.
+          this.version = stored ? stored.version : -1;
           this.batch++;
-          this.opt.onFailed(stored && stored.m, cause);
+          this.opt.onFailed(stored, cause);
         }
       }
       if (--this.pending === 0) this.opt.onSaving(false);

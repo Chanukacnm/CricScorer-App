@@ -1,30 +1,33 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addBall, sampleMatch, type Match } from '../domain/scoring';
-import { loadLegacyMatch, saveLegacyMatch, StaleMatchError, syncLegacyMatch } from './legacy';
+import { playBall } from '../domain/actions';
+import { replay } from '../domain/engine';
+import { sampleMatch } from '../domain/scoring';
+import { saveLegacyMatch, StaleMatchError } from './legacy';
 import { MatchSaver } from './matchSaver';
+import { loadMatch, saveAction, toRows, type StoredMatch } from './matchStore';
 import { deleteDb } from './schema';
 
 beforeEach(() => deleteDb());
 
 /** One open tab: a screen and its saver. `tap` works like the run buttons. */
-async function openTab(id: string, io?: { load: typeof loadLegacyMatch; sync: typeof syncLegacyMatch }) {
-  const stored = (await loadLegacyMatch(id))!;
-  const tab = { screen: stored.m, errors: [] as unknown[], saving: [] as boolean[], saver: null as unknown as MatchSaver, tap: (_r: number): Promise<void> => Promise.resolve() };
+async function openTab(id: string, io?: { load: typeof loadMatch; save: typeof saveAction }) {
+  const stored = (await loadMatch(id))!;
+  const tab = { screen: stored, errors: [] as unknown[], saving: [] as boolean[], saver: null as unknown as MatchSaver, tap: (_r: number): Promise<void> => Promise.resolve() };
   tab.saver = new MatchSaver(id, stored.version, {
     io,
     onSaving: (s) => tab.saving.push(s),
     onFailed: (m, cause) => { if (m) tab.screen = m; tab.errors.push(cause); },
   });
   tab.tap = (r) => {
-    const next = structuredClone(tab.screen);
-    addBall(next, r, null, null);
-    tab.screen = next;
-    return tab.saver.save(next);
+    const add = toRows(id, tab.screen.events, playBall(tab.screen.m, { runs: r, extra: 'none', boundary: r === 4 }));
+    const events = [...tab.screen.events, ...add];
+    tab.screen = { ...tab.screen, events, m: replay(tab.screen.m.cfg, events) };
+    return tab.saver.save({ add });
   };
   return tab;
 }
-const runs = (m: Match) => m.inn[1].ev.map((e) => e.r);
-const inDb = async (id: string) => runs((await loadLegacyMatch(id))!.m);
+const runs = ({ m }: StoredMatch) => m.inn[1].ev.map((e) => e.r);
+const inDb = async (id: string) => runs((await loadMatch(id))!);
 
 describe('MatchSaver', () => {
   it('saves fast taps in order and reports saving once', async () => {
@@ -43,8 +46,8 @@ describe('MatchSaver', () => {
     let duringRead: Promise<void> | undefined;
     const a = await openTab(id);
     const b = await openTab(id, {
-      sync: syncLegacyMatch,
-      load: async (m) => { duringRead ??= b.tap(2); return loadLegacyMatch(m); },
+      save: saveAction,
+      load: async (m) => { duringRead ??= b.tap(2); return loadMatch(m); },
     });
     await a.tap(4);
     b.tap(1);
@@ -61,10 +64,27 @@ describe('MatchSaver', () => {
 
   it('takes a newer stored match, but not its own save or an older read', async () => {
     const id = await saveLegacyMatch(sampleMatch());
-    const old = (await loadLegacyMatch(id))!;
+    const old = (await loadMatch(id))!;
     const a = await openTab(id), b = await openTab(id);
     await a.tap(4);
-    const now = (await loadLegacyMatch(id))!;
+    const now = (await loadMatch(id))!;
     expect([a.saver.accept(old), a.saver.accept(now), b.saver.accept(now), b.saver.accept(now)]).toEqual([false, false, true, false]);
+  });
+
+  it('saves nothing on a wrong screen when the match could not be read after a failed save', async () => {
+    const id = await saveLegacyMatch(sampleMatch());
+    const start = await inDb(id);
+    let broken = true;
+    const tab = await openTab(id, {
+      save: async (...a) => { if (broken) throw new Error('disk full'); return saveAction(...a); },
+      load: async (m) => { if (broken) throw new Error('cannot read'); return loadMatch(m); },
+    });
+    await tab.tap(4);
+    broken = false;
+    await tab.tap(2); // made on a screen that still shows the 4
+    expect(tab.errors.map(String)).toEqual(['Error: disk full', expect.stringContaining('StaleMatchError')]);
+    expect([await inDb(id), runs(tab.screen)]).toEqual([start, start]);
+    await tab.tap(1);
+    expect(await inDb(id)).toEqual([...start, 1]);
   });
 });

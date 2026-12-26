@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { playBall, setBowler, undoEvents } from '../domain/actions';
+import { calc, cardText } from '../domain/engine';
+import * as v1 from '../domain/scoring';
+import { newMatch, sampleMatch } from '../domain/scoring';
+import { loadLegacyMatch, saveLegacyMatch, StaleMatchError } from './legacy';
+import { loadMatch, saveAction, toRows, type StoredMatch } from './matchStore';
+import { deleteDb, getDb } from './schema';
+
+beforeEach(() => deleteDb());
+
+const open = async () => { const id = await saveLegacyMatch(sampleMatch()); return { id, was: (await loadMatch(id))! }; };
+const ball = (id: string, s: StoredMatch, runs: number) =>
+  ({ add: toRows(id, s.events, playBall(s.m, { runs, extra: 'none', boundary: runs === 4 })) });
+/** Everything a save can write. */
+const rows = async () => { const db = getDb(); return Promise.all([db.matchEvents.toArray(), db.matches.toArray(), db.outbox.toArray()]); };
+
+describe('AC-68: load and save one action', () => {
+  it('opens a match saved by the old code with the same score', async () => {
+    const { id, was } = await open();
+    const old = (await loadLegacyMatch(id))!;
+    expect(was.version).toBe(old.version);
+    const figures = (c: { tot: number; wk: number; legal: number }) => [c.tot, c.wk, c.legal];
+    expect(was.m.inn.map((_, k) => figures(calc(was.m, k)))).toEqual(old.m.inn.map((_, k) => figures(v1.calc(old.m, k))));
+    expect(cardText(was.m)).toBe(v1.cardText(old.m));
+    expect(was.m.inn.map((i) => [i.st, i.ns, i.bw])).toEqual(old.m.inn.map((i) => [i.st, i.ns, i.bw]));
+  });
+
+  it('adds only the event of the tap, with its outbox row, and no match row', async () => {
+    const { id, was } = await open();
+    const [ev, matches, out] = await rows();
+    const change = ball(id, was, 4);
+    const version = await saveAction(id, was.version, change);
+    const [ev2, matches2, out2] = await rows();
+    expect(ev2).toHaveLength(ev.length + 1);
+    expect(ev2.filter((e) => !ev.some((o) => o.id === e.id))).toEqual(change.add);
+    expect(ev2.filter((e) => ev.some((o) => o.id === e.id))).toEqual(ev);
+    expect(matches2).toEqual(matches);
+    expect(out2.slice(out.length).map((o) => [o.table, o.id, o.op])).toEqual([['matchEvents', change.add[0].id, 'upsert']]);
+    expect((await loadMatch(id))!.version).toBe(version);
+  });
+
+  it('undo marks only the events of the last action, and the next ball goes after them', async () => {
+    const { id, was } = await open();
+    const [ev] = await rows();
+    await saveAction(id, was.version, ball(id, was, 4));
+    const now = (await loadMatch(id))!;
+    const last = undoEvents(now.events);
+    await saveAction(id, now.version, { undo: last[0].id });
+    const [ev2] = await rows();
+    expect(ev2.filter((e) => e.deletedAt !== null).map((e) => e.id)).toEqual(last.map((e) => e.id));
+    expect(ev2.filter((e) => e.deletedAt === null)).toEqual(ev);
+    const back = (await loadMatch(id))!;
+    expect(back.m).toEqual(was.m);
+    await saveAction(id, back.version, ball(id, back, 1));
+    expect((await loadMatch(id))!.events.map((e) => e.seq)).toEqual([...now.events.map((e) => e.seq), now.events.length]);
+  });
+
+  it('writes the result with the last ball, and Undo opens the match again', async () => {
+    const teams = { A: { name: 'Reds', pl: ['Ann', 'Bob'] }, B: { name: 'Blues', pl: ['Cat', 'Dan'] } };
+    const id = await saveLegacyMatch(newMatch({ teams, overs: 1, first: 'A' }));
+    const step = async (make: (s: StoredMatch) => Parameters<typeof saveAction>[2]) => {
+      const s = (await loadMatch(id))!;
+      await saveAction(id, s.version, make(s));
+    };
+    const out = (s: StoredMatch) => {
+      const inn = s.m.inn.at(-1)!, player = s.m.cfg.teams[inn.bat].xi[inn.st!].id;
+      return { add: toRows(id, s.events, playBall(s.m, { runs: 0, extra: 'none', boundary: false, wicket: { type: 'bowled', playerOut: player } })) };
+    };
+    const bowl = (s: StoredMatch) => ({ add: toRows(id, s.events, setBowler(s.m, s.m.cfg.teams[s.m.inn.at(-1)!.bowl].xi[0].id)) });
+    await step(bowl);
+    await step((s) => ball(id, s, 4));
+    await step(out);
+    const [a, b] = (await loadMatch(id))!.m.cfg.teams.B.xi;
+    await step((s) => ({ add: toRows(id, s.events, [
+      { innings: 2, kind: 'batter_in', payload: { player: a.id, end: 'striker' } },
+      { innings: 2, kind: 'batter_in', payload: { player: b.id, end: 'non_striker' } },
+    ]) }));
+    await step(bowl);
+    await step(out);
+    const match = async () => { const m = (await getDb().matches.get(id))!; return [m.status, m.result && 'text' in m.result && m.result.text]; };
+    expect(await match()).toEqual(['completed', 'Reds won by 4 runs']);
+    await step((s) => ({ undo: undoEvents(s.events)[0].id }));
+    expect(await match()).toEqual(['live', null]);
+  });
+});
+
+describe('AC-89: a refused save writes nothing', () => {
+  it('refuses a ball and an undo made before another tab saved', async () => {
+    const { id, was } = await open();
+    await saveAction(id, was.version, ball(id, was, 1));
+    const before = await rows();
+    await expect(saveAction(id, was.version, ball(id, was, 4))).rejects.toThrow(StaleMatchError);
+    await expect(saveAction(id, was.version, { undo: undoEvents(was.events)[0].id })).rejects.toThrow(StaleMatchError);
+    expect(await rows()).toEqual(before);
+  });
+
+  it('keeps no row of an action that fails after its first event was written', async () => {
+    const { id, was } = await open();
+    const before = await rows();
+    const [good] = ball(id, was, 1).add;
+    // The second event has a correct form, but the engine cannot score it.
+    const bad = toRows(id, [...was.events, good], [{ innings: 1, kind: 'swap', payload: {} }]);
+    await expect(saveAction(id, was.version, { add: [good, ...bad] })).rejects.toThrow(/is for innings 1/);
+    expect(await rows()).toEqual(before);
+  });
+
+  it('refuses rows out of order, of another match, or already deleted, and an undo of an older event', async () => {
+    const { id, was } = await open();
+    const before = await rows();
+    const [row] = ball(id, was, 1).add;
+    for (const wrong of [{ seq: row.seq + 1 }, { seq: 0 }, { matchId: crypto.randomUUID() }, { deletedAt: row.createdAt }])
+      await expect(saveAction(id, was.version, { add: [{ ...row, ...wrong }] })).rejects.toThrow(/not the next event/);
+    await expect(saveAction(id, was.version, { undo: was.events[0].id })).rejects.toThrow(/only the last action/);
+    expect(await rows()).toEqual(before);
+  });
+});

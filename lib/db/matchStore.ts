@@ -1,0 +1,110 @@
+// Reads a match for scoring, and saves one scorer action at a time.
+
+import Dexie from 'dexie';
+import { undoEvents } from '../domain/actions';
+import { MatchDataError, replay, type Side, type State } from '../domain/engine';
+import type { EventDraft, Match, MatchEvent, Player, Team } from '../domain/types';
+import { StaleMatchError } from './legacy';
+import { get, now, put, RecordNotFoundError, update, validate } from './repo';
+import { getDb } from './schema';
+
+/** `events` holds every stored event, the undone ones too: they keep their place in the order. */
+export interface StoredMatch { m: State; events: MatchEvent[]; version: number }
+
+/** What one action writes: its new events, or an undo from the event with this id. */
+export type Change = { add: MatchEvent[] } | { undo: string };
+
+const readEvents = (matchId: string) =>
+  getDb().matchEvents.where('[matchId+seq]').between([matchId, Dexie.minKey], [matchId, Dexie.maxKey]).toArray();
+
+/** Each new event and each undone event adds one, and rows are never removed. So any change gives a new number. */
+const versionOf = (events: MatchEvent[]) => events.length + events.filter((e) => e.deletedAt !== null).length;
+
+const nextSeq = (events: MatchEvent[]) => (events.at(-1)?.seq ?? -1) + 1;
+
+/** Full rows for new events, placed after `events`. */
+export function toRows(matchId: string, events: MatchEvent[], drafts: EventDraft[]): MatchEvent[] {
+  const ts = now(), from = nextSeq(events);
+  return drafts.map((d, i) => ({
+    ...d, id: crypto.randomUUID(), ownerId: null, createdAt: ts, updatedAt: ts, deletedAt: null, rev: 1, matchId, seq: from + i,
+  }));
+}
+
+/** The same events, with all that Undo removes marked as deleted. */
+export function markUndone(events: MatchEvent[]): MatchEvent[] {
+  const gone = new Set(undoEvents(events).map((e) => e.id)), ts = now();
+  return events.map((e) => (gone.has(e.id) ? { ...e, deletedAt: ts, updatedAt: ts, rev: e.rev + 1 } : e));
+}
+
+async function readState(match: Match, events: MatchEvent[]): Promise<State> {
+  const db = getDb();
+  const [teams, players] = await Promise.all([
+    db.teams.bulkGet([match.teamA, match.teamB]),
+    db.players.bulkGet([...match.xiA, ...match.xiB]),
+  ]);
+  const names = new Map(players.filter((p): p is Player => !!p).map((p) => [p.id, p.fullName]));
+  const side = (team: Team | undefined, id: string, xi: string[], keeper: string | null): Side => {
+    if (!team) throw new MatchDataError(match.id, null, `team ${id} not found`);
+    return {
+      id, name: team.name, keeper,
+      xi: xi.map((p) => {
+        const name = names.get(p);
+        if (name === undefined) throw new MatchDataError(match.id, null, `player ${p} not found`);
+        return { id: p, name };
+      }),
+    };
+  };
+  const { tossWinner, tossDecision } = match;
+  const first = tossWinner && tossDecision ? ((tossWinner === match.teamA) === (tossDecision === 'bat') ? 'A' : 'B') : null;
+  return replay({
+    id: match.id, overs: match.overs, first,
+    teams: { A: side(teams[0], match.teamA, match.xiA, match.keeperA), B: side(teams[1], match.teamB, match.xiB, match.keeperB) },
+  }, events);
+}
+
+/** Reads a match and its score in one transaction. Null when it does not exist or was removed. */
+export async function loadMatch(matchId: string): Promise<StoredMatch | null> {
+  const db = getDb();
+  return db.transaction('r', [db.matches, db.matchEvents, db.teams, db.players], async () => {
+    const match = await get('matches', matchId);
+    if (!match || match.deletedAt !== null) return null;
+    const events = await readEvents(matchId);
+    return { m: await readState(match, events), events, version: versionOf(events) };
+  });
+}
+
+/**
+ * Saves one action and, when it ends or reopens the match, the status and result.
+ * One transaction: a stopped or refused save changes nothing. `version` is the stored version
+ * the action was made on; when another tab saved since then, StaleMatchError is thrown and
+ * that tab's balls are kept. Returns the new version.
+ */
+export async function saveAction(matchId: string, version: number, change: Change): Promise<number> {
+  const db = getDb();
+  return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.outbox], async () => {
+    const match = await get('matches', matchId);
+    if (!match || match.deletedAt !== null) throw new RecordNotFoundError('matches', matchId);
+    const before = await readEvents(matchId);
+    if (versionOf(before) !== version) throw new StaleMatchError();
+
+    let after: MatchEvent[];
+    if ('undo' in change) {
+      if (undoEvents(before)[0]?.id !== change.undo) throw new MatchDataError(matchId, null, 'only the last action can be undone');
+      after = markUndone(before);
+      for (const [i, e] of after.entries()) if (e !== before[i]) await put(db, 'matchEvents', validate('matchEvents', e), 'delete');
+    } else {
+      const from = nextSeq(before);
+      const rows = change.add.map((e) => validate('matchEvents', e));
+      rows.forEach((e, i) => {
+        if (e.matchId !== matchId || e.seq !== from + i || e.deletedAt !== null) throw new MatchDataError(matchId, e.seq, 'is not the next event of this match');
+      });
+      for (const e of rows) await put(db, 'matchEvents', e, 'upsert');
+      after = [...before, ...rows];
+    }
+
+    const { result } = await readState(match, after);
+    const status = result ? 'completed' : 'live';
+    if (match.status !== status) await update('matches', matchId, { status, result });
+    return versionOf(after);
+  });
+}
