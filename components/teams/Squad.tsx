@@ -1,21 +1,17 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import NamesBox from '@/components/players/NamesBox';
 import SearchBox from '@/components/ui/SearchBox';
 import { usePlayers, useSquad } from '@/lib/db/hooks';
-import { addToSquad, archive, create, RowValidationError } from '@/lib/db/repo';
+import { addToSquad, archive } from '@/lib/db/repo';
 
-// Quick-add defaults (descriptive, editable later on the player page):
-// role batter, bats right, no bowling style, no jersey, no photo.
 export default function Squad({ teamId }: { teamId: string }) {
   const squad = useSquad(teamId);
   const [search, setSearch] = useState('');
   const [picking, setPicking] = useState(false);
   const players = usePlayers(search);
-  const [newName, setNewName] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  const adding = useRef(false);
 
   const inSquad = new Set((squad ?? []).map((s) => s.player.id));
 
@@ -25,32 +21,8 @@ export default function Squad({ teamId }: { teamId: string }) {
       await fn();
     } catch (e) {
       console.error('CricScorer: squad change failed', e);
-      setError(
-        e instanceof RowValidationError
-          ? 'Player name must be 2 to 60 characters.'
-          : 'The squad could not be changed. Please try again.',
-      );
+      setError('The squad could not be changed. Please try again.');
     }
-  }
-
-  async function quickAdd(e: FormEvent) {
-    e.preventDefault();
-    if (adding.current) return; // a second fast tap must not create the player twice
-    adding.current = true;
-    await run(async () => {
-      const p = await create('players', {
-        fullName: newName.trim(),
-        shortName: null,
-        role: 'batter',
-        batHand: 'right',
-        bowlStyle: 'none',
-        jersey: null,
-        photoPath: null,
-      });
-      await addToSquad(teamId, p.id);
-      setNewName('');
-    });
-    adding.current = false;
   }
 
   return (
@@ -109,21 +81,7 @@ export default function Squad({ teamId }: { teamId: string }) {
         </div>
       )}
 
-      <form onSubmit={quickAdd} style={{ marginTop: 12 }}>
-        <label htmlFor="quick-player">New player (full name)</label>
-        <div className="row">
-          <input
-            id="quick-player"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            style={{ flex: 1, minWidth: 0 }}
-          />
-          <button type="submit" className="btn pri">
-            Add new player
-          </button>
-        </div>
-        <p className="note">Role batter, bats right, no bowling style. You can change these on the player page.</p>
-      </form>
+      <NamesBox teamId={teamId} />
     </section>
   );
 }

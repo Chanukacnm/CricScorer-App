@@ -63,8 +63,8 @@ test('archive hides the team from the list', async ({ page }) => {
 test('a player in two squads: removing from one keeps the other (AC-6)', async ({ page }) => {
   const player = `Shared ${uid()} Player`;
   await newTeam(page, 'Alpha XI', 'ALP');
-  await page.getByLabel('New player (full name)').fill(player);
-  await page.getByRole('button', { name: 'Add new player' }).click();
+  await page.getByLabel(/^New players/).fill(player);
+  await page.getByRole('button', { name: 'Add 1 player' }).click();
   await expect(page.getByRole('button', { name: `Remove ${player} from squad` })).toBeVisible();
 
   await newTeam(page, 'Beta XI', 'BET');

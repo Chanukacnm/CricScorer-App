@@ -20,6 +20,7 @@ import {
   tournamentSchema,
   tournamentTeamSchema,
 } from '../domain/schemas';
+import { checkNames } from '../domain/playerNames';
 import type {
   Match,
   MatchEvent,
@@ -236,6 +237,26 @@ export async function addToSquad(teamId: string, playerId: string): Promise<Squa
     const links = await db.squadMembers.where('[teamId+playerId]').equals([teamId, playerId]).toArray();
     const live = links.find((l) => l.deletedAt === null);
     return live ?? create('squadMembers', { teamId, playerId });
+  });
+}
+
+/** Makes new players with these names and links them to a team: all of them, or none. Returns their ids, in order. */
+export async function addPlayers(teamId: string, names: string[]): Promise<string[]> {
+  const db = getDb();
+  // The names are checked inside the transaction, so a second tap or tab cannot add them again.
+  return db.transaction('rw', db.teams, db.players, db.squadMembers, db.outbox, async () => {
+    const team = await get('teams', teamId);
+    if (!team || team.deletedAt !== null) throw new RecordNotFoundError('teams', teamId);
+    checkNames(names, (await listSquad(teamId)).map((e) => e.player.fullName));
+    const ids: string[] = [];
+    for (const fullName of names) {
+      const p = await create('players', {
+        fullName, shortName: null, role: 'batter', batHand: 'right', bowlStyle: 'none', jersey: null, photoPath: null,
+      });
+      await create('squadMembers', { teamId, playerId: p.id });
+      ids.push(p.id);
+    }
+    return ids;
   });
 }
 

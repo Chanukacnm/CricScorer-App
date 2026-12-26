@@ -138,8 +138,8 @@ test('the player page links to the teams the player is in', async ({ page }) => 
   await page.getByRole('button', { name: 'New team' }).click();
   await page.getByLabel('Team name').fill('Link Team');
   await page.getByRole('button', { name: 'Create team' }).click();
-  await page.getByLabel('New player (full name)').fill('Linked Person');
-  await page.getByRole('button', { name: 'Add new player' }).click();
+  await page.getByLabel(/^New players/).fill('Linked Person');
+  await page.getByRole('button', { name: 'Add 1 player' }).click();
   await expect(page.getByRole('button', { name: 'Remove Linked Person from squad' })).toBeVisible();
   await page.goto('/players');
   await expect(page.getByText('Batter · Link Team')).toBeVisible();

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import NamesBox from '@/components/players/NamesBox';
 import PlayerForm from '@/components/players/PlayerForm';
 import TeamForm from '@/components/teams/TeamForm';
 import { useSquad, useTeam, useTeams } from '@/lib/db/hooks';
@@ -29,7 +30,7 @@ export default function Wizard({ match }: { match?: Match }) {
   const router = useRouter();
   const [typed, setTyped] = useState<Draft>(() => toDraft(match));
   const [step, setStep] = useState<Step>(match ? 'xi' : 'teams');
-  const [adding, setAdding] = useState<{ what: 'team' | 'player'; side: TeamKey } | null>(null);
+  const [adding, setAdding] = useState<{ what: 'team' | 'player' | 'names'; side: TeamKey } | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const teams = useTeams();
@@ -40,7 +41,7 @@ export default function Wizard({ match }: { match?: Match }) {
   // A new step or form gets the focus, so the keyboard and a screen reader start at its top.
   const box = useRef<HTMLDivElement>(null), shown = useRef(step + adding?.what);
   useEffect(() => {
-    if (shown.current !== step + adding?.what) box.current?.querySelector<HTMLElement>('h2, input')?.focus();
+    if (shown.current !== step + adding?.what) box.current?.querySelector<HTMLElement>('h2, input, textarea')?.focus();
     shown.current = step + adding?.what;
   }, [step, adding]);
 
@@ -73,6 +74,8 @@ export default function Wizard({ match }: { match?: Match }) {
     else show(STEPS[STEPS.indexOf(step) + 1]);
   }
 
+  const choose = (k: TeamKey, ids: string[]) => { setErr(''); setTyped((p) => ({ ...p, [k]: { ...p[k], xi: [...p[k].xi, ...ids] } })); };
+
   async function added(id: string) {
     if (!adding) return;
     const { what, side } = adding;
@@ -81,13 +84,22 @@ export default function Wizard({ match }: { match?: Match }) {
     if (what === 'team') return setTeam(side, id);
     try {
       await addToSquad(d[side].team, id);
-      setTyped((p) => ({ ...p, [side]: { ...p[side], xi: [...p[side].xi, id] } }));
+      choose(side, [id]);
     } catch (e) {
       console.error('CricScorer: could not add the player to the squad', e);
       setErr('The player was created, but could not be added to the squad. Add the player on the team page.');
     }
   }
 
+  if (adding?.what === 'names') {
+    const { side } = adding;
+    return (
+      <div ref={box} className="card">
+        <h3>{names[side]}</h3>
+        <NamesBox teamId={d[side].team} onCancel={() => setAdding(null)} onAdded={(ids) => { setAdding(null); choose(side, ids); }} />
+      </div>
+    );
+  }
   if (adding) {
     const form = { onSaved: (r: { id: string }) => void added(r.id), onCancel: () => setAdding(null) };
     return <div ref={box}>{adding.what === 'team' ? <TeamForm {...form} /> : <PlayerForm {...form} />}</div>;
@@ -98,7 +110,7 @@ export default function Wizard({ match }: { match?: Match }) {
       <p className="note">Step {STEPS.indexOf(step) + 1} of 3{step !== 'teams' && ` · ${names.A} v ${names.B}`}</p>
       <form onSubmit={next} noValidate aria-label={TITLE[step]}>
         {step === 'teams' && <TeamStep d={d} teams={teams ?? []} set={set} setTeam={setTeam} onNew={(side) => setAdding({ what: 'team', side })} />}
-        {step === 'xi' && <XiStep d={d} names={names} squads={squads} setSide={setSide} onNew={(side) => setAdding({ what: 'player', side })} />}
+        {step === 'xi' && <XiStep d={d} names={names} squads={squads} setSide={setSide} onNew={(side, what) => setAdding({ what, side })} />}
         {step === 'toss' && <TossStep d={d} names={names} set={set} />}
         <p className="err full" role="alert">{err}</p>
         <div className="row full">

@@ -4,7 +4,7 @@ import type { Draft, SideDraft } from './draft';
 
 interface Props {
   d: Draft; names: Record<TeamKey, string>; squads: Record<TeamKey, SquadEntry[] | undefined>;
-  setSide: (k: TeamKey, patch: Partial<SideDraft>) => void; onNew: (k: TeamKey) => void;
+  setSide: (k: TeamKey, patch: Partial<SideDraft>) => void; onNew: (k: TeamKey, what: 'player' | 'names') => void;
 }
 
 export default function XiStep({ d, names, squads, setSide, onNew }: Props) {
@@ -13,7 +13,7 @@ export default function XiStep({ d, names, squads, setSide, onNew }: Props) {
     return (
       <section className="card" key={k} aria-label={names[k]}>
         <h3>{names[k]} · {xi.length} chosen</h3>
-        {squad && squad.length < 2 && <p className="hint">This squad has fewer than 2 players. Add a new player.</p>}
+        {squad && squad.length < 2 && <p className="hint">This squad has fewer than 2 players. Add new players.</p>}
         <div className="opts pick">
           {squad?.map((p) => (
             <button key={p.id} type="button" aria-pressed={xi.includes(p.id)} disabled={away.includes(p.id)}
@@ -22,7 +22,10 @@ export default function XiStep({ d, names, squads, setSide, onNew }: Props) {
             </button>
           ))}
         </div>
-        <button type="button" className="btn" onClick={() => onNew(k)}>New player</button>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => onNew(k, 'player')}>New player</button>
+          <button type="button" className="btn" onClick={() => onNew(k, 'names')}>Add many names</button>
+        </div>
         {([['captain', 'Captain'], ['keeper', 'Wicket-keeper']] as const).map(([field, label]) => (
           <div className="mt" key={field}>
             <label htmlFor={field + k}>{label}</label>

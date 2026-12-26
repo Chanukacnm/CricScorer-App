@@ -67,8 +67,8 @@ test('with the network off every page opens and a match is created, scored and k
   await page.getByLabel('Team name').fill('Hill Hawks');
   await page.getByRole('button', { name: 'Create team' }).click();
   await expect(page).toHaveURL(/\/team\?id=/);
-  await page.getByLabel('New player (full name)').fill('Harry Hawk');
-  await page.getByRole('button', { name: 'Add new player' }).click();
+  await page.getByLabel(/^New players/).fill('Harry Hawk');
+  await page.getByRole('button', { name: 'Add 1 player' }).click();
   await expect(page.getByRole('button', { name: 'Remove Harry Hawk from squad' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Hill Hawks' })).toBeVisible();
