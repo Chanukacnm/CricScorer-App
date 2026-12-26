@@ -9,11 +9,11 @@ export class PlayerNamesError extends Error {
   override name = 'PlayerNamesError';
 }
 
-/** One name on each line, or on one line with commas. A number or bullet in front of a name is removed. */
+/** One name on each line, or on one line with commas. Numbers and bullets in front of a name are removed. */
 export function parseNames(text: string): string[] {
   const all = text.trim();
   return all.split(all.includes('\n') ? '\n' : ',')
-    .map((line) => line.trim().replace(/^(?:\d+[.)\s]|[-*•])\s*/, '').replace(/\s+/g, ' ').trim())
+    .map((line) => line.trim().replace(/^(?:(?:\(?\d+[.)\s]|[-–—*•◦●])\s*)+/, '').replace(/\s+/g, ' ').trim())
     .filter((name) => name !== '');
 }
 
@@ -26,7 +26,7 @@ export function checkNames(names: string[], taken: string[]): void {
   const inSquad = new Set(taken.map(same)), seen = new Set<string>();
   for (const name of names) {
     const key = same(name);
-    if (!playerSchema.shape.fullName.safeParse(name).success) throw new PlayerNamesError(`A name must be 2 to 60 characters. Check "${name}".`);
+    if (!playerSchema.shape.fullName.safeParse(name).success) throw new PlayerNamesError(`A name must be 2 to 60 characters. Check "${name.length > 60 ? `${name.slice(0, 60)}…` : name}".`);
     if (seen.has(key)) throw new PlayerNamesError(`"${name}" is more than once in the list.`);
     if (inSquad.has(key)) throw new PlayerNamesError(`"${name}" is already in this squad.`);
     seen.add(key);

@@ -46,7 +46,9 @@ export default function NamesBox({ teamId, onAdded, onCancel }: {
           If a player is already in another team, use Add players on the team page.
         </p>
         <div className="row">
-          <button type="submit" className="btn pri">{count ? `Add ${players(count)}` : 'Add players to squad'}</button>
+          <button type="submit" className="btn pri"
+            // The second tap of a double tap can come after the save, when the box is empty.
+            onClick={(e) => { if (e.detail > 1) e.preventDefault(); }}>{count ? `Add ${players(count)}` : 'Add new players'}</button>
           {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel</button>}
           <span role="status">{done}</span>
         </div>

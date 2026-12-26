@@ -42,7 +42,8 @@ export default function Squad({ teamId }: { teamId: string }) {
               type="button"
               className="btn"
               aria-label={`Remove ${player.fullName} from squad`}
-              onClick={() => run(() => archive('squadMembers', link.id))}
+              // New rows push the page down, so the second tap of a double tap on the names box can land here.
+              onClick={(e) => { if (e.detail <= 1) void run(() => archive('squadMembers', link.id)); }}
             >
               Remove
             </button>

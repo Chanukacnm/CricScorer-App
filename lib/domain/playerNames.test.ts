@@ -7,6 +7,9 @@ describe('AC-97: names from a pasted text', () => {
       'Kamal Perera', 'Nimal Silva', 'Ruwan', 'Saman', 'Ajith de Silva',
     ]);
   });
+  it('cleans other common list marks', () => {
+    expect(parseNames('– Ruwan\n1 - Kamal\n(3) Saman\n- 2. Nimal\n-')).toEqual(['Ruwan', 'Kamal', 'Saman', 'Nimal']);
+  });
   it('splits one line at commas, but keeps a comma inside a list of lines', () => {
     expect(parseNames('Kamal, Nimal ,, Ruwan')).toEqual(['Kamal', 'Nimal', 'Ruwan']);
     expect(parseNames('Perera, Kamal\nNimal')).toEqual(['Perera, Kamal', 'Nimal']);
@@ -22,7 +25,7 @@ describe('AC-98: refused lists', () => {
   it.each([
     ['an empty list', [], [], 'Type at least one name.'],
     ['a short name', ['Kamal', 'X'], [], '"X"'],
-    ['a long name', ['a'.repeat(61)], [], '2 to 60 characters'],
+    ['a long name', ['a'.repeat(61)], [], `Check "${'a'.repeat(60)}…"`],
     ['a name twice', ['Kamal', 'KAMAL'], [], '"KAMAL" is more than once'],
     ['a name in the squad', ['kamal perera'], ['Kamal  Perera'], '"kamal perera" is already in this squad'],
     ['too many names', [...many, 'One More'], [], 'This list has 51'],

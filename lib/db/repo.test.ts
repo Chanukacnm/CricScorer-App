@@ -248,6 +248,18 @@ describe('SR-28: many players at once', () => {
     expect(await outboxCount()).toBe(before);
   });
 
+  it('a write that fails in the middle leaves nothing behind', async () => {
+    const id = await setup();
+    const before = await outboxCount();
+    let writes = 0;
+    getDb().squadMembers.hook('creating', () => { if (++writes === 2) throw new Error('disk full'); });
+    await expect(addPlayers(id, ['Kamal', 'Nimal', 'Ruwan'])).rejects.toThrow('disk full');
+    expect(writes).toBe(2);
+    expect(await searchPlayers()).toEqual([]);
+    expect(await listSquad(id)).toEqual([]);
+    expect(await outboxCount()).toBe(before);
+  });
+
   it('two calls at the same time add the names once', async () => {
     const id = await setup();
     const done = await Promise.allSettled([addPlayers(id, ['Kamal', 'Nimal']), addPlayers(id, ['Kamal', 'Nimal'])]);
