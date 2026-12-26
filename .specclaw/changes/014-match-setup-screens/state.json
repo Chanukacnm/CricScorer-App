@@ -1,6 +1,6 @@
 {
   "change": "014-match-setup-screens",
-  "phase": "verify",
+  "phase": "pr",
   "branch": "specclaw/014-match-setup-screens",
   "size": "bounded",
   "phases": {
@@ -8,6 +8,7 @@
     "spec": {"status":"done","at":"2026-12-24T19:37:00Z"},
     "tasks": {"status":"done","at":"2026-12-24T19:37:14Z"},
     "build": {"status":"in-progress","at":"2026-12-26T10:49:28Z"},
-    "verify": {"status":"passed","at":"2026-12-26T11:26:10Z","verdict":"PASS"}
+    "verify": {"status":"passed","at":"2026-12-26T11:26:10Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-26T11:27:09Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/6"}
   }
 }
