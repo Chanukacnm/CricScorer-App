@@ -2,7 +2,7 @@
 
 **Change:** 006-scorer-on-new-engine
 **Created:** 2026-12-25
-**Status:** 🟡 Draft
+**Status:** Verified
 
 ## Overview
 

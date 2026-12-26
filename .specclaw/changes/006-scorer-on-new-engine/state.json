@@ -1,12 +1,13 @@
 {
   "change": "006-scorer-on-new-engine",
-  "phase": "build",
+  "phase": "verify",
   "branch": "specclaw/006-scorer-on-new-engine",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T19:43:00Z"},
     "spec": {"status":"done","at":"2026-12-24T19:36:27Z"},
     "tasks": {"status":"done","at":"2026-12-24T19:36:37Z"},
-    "build": {"status":"in-progress","at":"2026-12-26T09:00:12Z"}
+    "build": {"status":"in-progress","at":"2026-12-26T09:00:12Z"},
+    "verify": {"status":"passed","at":"2026-12-26T09:37:01Z","verdict":"PASS"}
   }
 }

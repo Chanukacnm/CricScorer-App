@@ -1,13 +1,13 @@
 # Project Context
 
-_Last updated: 2026-12-25 (change 002-match-scoring-v2)._
+_Last updated: 2026-12-26 (change 006-scorer-on-new-engine)._
 
 ## Architecture Overview
 
 CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, React 19, TypeScript. Hosted on Vercel.
 
-- `lib/domain/`: pure code. Scoring engine, types and zod schemas. Every number shown to the user is computed here. `engine.ts` (replay and figures, by player id) and `actions.ts` (what a scorer may do) are the new engine; `scoring.ts` is the old one, used by the screens until change 006 and deleted in 013.
-- `lib/db/`: IndexedDB through Dexie. Repositories, outbox, images, the move of the old `cricscorer.v1` match, and `matchSaver.ts` (saves a match in order).
+- `lib/domain/`: pure code. Scoring engine, types and zod schemas. Every number shown to the user is computed here. `engine.ts` (replay and figures, by player id) and `actions.ts` (what a scorer may do) are the engine the scoring screen uses; `scoring.ts` is the old one, still used by New match, the sample match and the move of old data, and deleted in 013.
+- `lib/db/`: IndexedDB through Dexie. Repositories, outbox, images, the move of the old `cricscorer.v1` match, `matchStore.ts` (loads a match, saves or undoes one action) and `matchSaver.ts` (saves the actions in order).
 - `app/` and `components/`: static pages. Record ids are in the query string (`/match?id=`), so the service worker can save every page.
 - `public/sw.js`: saves pages, icons and build files, with one cache per build.
 - No server code or login yet. They come with change 005.
@@ -26,6 +26,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 - Version 1 stores "new batter, then swap" as two `batter_in` events. Replay must keep accepting that.
 - Forms use the same schema rules as the save, so the form never accepts what the save refuses.
 - Work that writes several rows runs in one Dexie transaction.
+- A tap saves only its own events, through `saveAction`. Never delete or change a stored event except by Undo.
 
 ## Technology Decisions
 
