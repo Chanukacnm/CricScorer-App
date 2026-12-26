@@ -12,7 +12,7 @@ Replace the form with three steps: teams and details, playing XI, toss. A match 
 
 `Setup.tsx` is replaced by `components/match-setup/`. The address stays `/match?new=1`, not `/match/new` as in the first design: no new page for the offline copy. Step 1 can store the match as `scheduled`; Start stores XI, captain, keeper and toss and sets `live` in one transaction. The toss decides who bats first; opening batters and bowler are then chosen on the pad. All checks use the zod schemas, so the form never accepts what the save refuses. Design and decisions: `002-match-scoring-v2/design.md`.
 
-Files: `app/match/page.tsx`, `app/page.tsx`, `app/globals.css`, `components/Setup.tsx` (deleted), `components/match-setup/draft.ts`, `components/match-setup/draft.test.ts`, `components/match-setup/Wizard.tsx`, `TeamStep.tsx`, `XiStep.tsx`, `TossStep.tsx`, `e2e/helpers.ts`, `e2e/match-setup.spec.ts`, `e2e/match-form.spec.ts`, `e2e/offline.spec.ts`, `e2e/opening.spec.ts`, `e2e/shell.spec.ts`, `e2e/security-headers.spec.ts`
+Files: `app/match/page.tsx`, `app/page.tsx`, `app/globals.css`, `components/Setup.tsx` (deleted), `vitest.config.ts`, `components/match-setup/draft.ts`, `components/match-setup/draft.test.ts`, `components/match-setup/Wizard.tsx`, `TeamStep.tsx`, `XiStep.tsx`, `TossStep.tsx`, `e2e/helpers.ts`, `e2e/match-setup.spec.ts`, `e2e/match-form.spec.ts`, `e2e/offline.spec.ts`, `e2e/opening.spec.ts`, `e2e/shell.spec.ts`, `e2e/security-headers.spec.ts`
 
 Split from 007 on 2026-12-26, by the rule in `002-match-scoring-v2/design.md` (Risks): both parts together are about 520 changed lines, over the 400-line cap.
 

@@ -8,4 +8,5 @@ Split from 007 on 2026-12-26, by the rule in `002-match-scoring-v2/design.md` (R
 - New team and new player use the forms of the Teams and Players pages.
 - A player who left the squad after being chosen is dropped from the XI before the checks.
 - A `scheduled` match opens in the wizard at the playing XI step.
+- **Test config:** Vitest did not collect `components/**/*.test.ts`, so `draft.test.ts` of 007 was never run before its merge. Now all `.test.ts` and `.test.tsx` files run. Its tests passed on the first run.
 - **New dependencies:** none.

@@ -173,13 +173,16 @@ test('a saved match is checked again at Start, and the toss belongs to its teams
   await press(page, 'Bat');
   await press(page, 'Back');
 
-  // A double tap on Next does not press Start, which comes in the same place.
-  await page.getByRole('button', { name: 'Next: toss' }).dblclick();
+  // The second tap of a double tap on Next can land on Start: it does not start the match.
+  await press(page, 'Next: toss');
   await expect(page.getByRole('heading', { name: 'Toss' })).toBeFocused();
+  await page.getByRole('button', { name: 'Start match' }).dispatchEvent('click', { detail: 2 });
+  await expect(page.getByRole('heading', { name: 'Toss' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Red Lions', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await press(page, 'Save for later');
   const saved = page.getByRole('link', { name: /Red Lions v Blue Bears.*Not started/ });
   await expect(saved).toBeVisible();
+  await expect(page.locator('.mcard')).toHaveCount(2);
 
   await page.goto('/teams');
   await page.getByRole('link', { name: /Blue Bears/ }).click();
