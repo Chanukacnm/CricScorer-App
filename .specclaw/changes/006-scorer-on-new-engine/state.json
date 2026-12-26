@@ -1,6 +1,6 @@
 {
   "change": "006-scorer-on-new-engine",
-  "phase": "verify",
+  "phase": "pr",
   "branch": "specclaw/006-scorer-on-new-engine",
   "size": "bounded",
   "phases": {
@@ -8,6 +8,7 @@
     "spec": {"status":"done","at":"2026-12-24T19:36:27Z"},
     "tasks": {"status":"done","at":"2026-12-24T19:36:37Z"},
     "build": {"status":"in-progress","at":"2026-12-26T09:00:12Z"},
-    "verify": {"status":"passed","at":"2026-12-26T09:37:01Z","verdict":"PASS"}
+    "verify": {"status":"passed","at":"2026-12-26T09:37:01Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-26T09:38:35Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/4"}
   }
 }
