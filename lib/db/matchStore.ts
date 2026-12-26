@@ -2,10 +2,10 @@
 
 import Dexie from 'dexie';
 import { undoEvents } from '../domain/actions';
-import { MatchDataError, replay, type Side, type State } from '../domain/engine';
+import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
 import type { EventDraft, Match, MatchEvent, Player, Team } from '../domain/types';
 import { StaleMatchError } from './legacy';
-import { get, now, put, RecordNotFoundError, update, validate } from './repo';
+import { create, get, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
 import { getDb } from './schema';
 
 /** `events` holds every stored event, the undone ones too: they keep their place in the order. */
@@ -55,9 +55,9 @@ async function readState(match: Match, events: MatchEvent[]): Promise<State> {
     };
   };
   const { tossWinner, tossDecision } = match;
-  const first = tossWinner && tossDecision ? ((tossWinner === match.teamA) === (tossDecision === 'bat') ? 'A' : 'B') : null;
+  const toss = tossWinner && tossDecision ? { winner: tossWinner === match.teamA ? 'A' as const : 'B' as const, decision: tossDecision } : null;
   return replay({
-    id: match.id, overs: match.overs, first,
+    id: match.id, overs: match.overs, toss, first: toss && battingFirst(toss),
     teams: { A: side(teams[0], match.teamA, match.xiA, match.keeperA), B: side(teams[1], match.teamB, match.xiB, match.keeperB) },
   }, events);
 }
@@ -70,6 +70,23 @@ export async function loadMatch(matchId: string): Promise<StoredMatch | null> {
     if (!match || match.deletedAt !== null) return null;
     const events = await readEvents(matchId);
     return { m: await readState(match, events), events, version: versionOf(events) };
+  });
+}
+
+/** What the setup steps decide about a match. */
+export type MatchSetup = Pick<NewRow<'matches'>, 'teamA' | 'teamB' | 'overs' | 'ballType' | 'ground' | 'startsAt' | 'tossWinner'
+  | 'tossDecision' | 'xiA' | 'xiB' | 'captainA' | 'captainB' | 'keeperA' | 'keeperB'>;
+
+/** Stores a match setup, to continue later or to start scoring. `id` is a match saved before, or null. Returns the id. */
+export async function saveSetup(id: string | null, setup: MatchSetup, status: 'scheduled' | 'live'): Promise<string> {
+  const db = getDb();
+  return db.transaction('rw', db.matches, db.outbox, async () => {
+    if (id === null) return (await create('matches', {
+      ...setup, status, tournamentId: null, stage: null, round: null, groupNo: null, bracketSlot: null, result: null, shareId: null, shareEnabled: false,
+    })).id;
+    const stored = await get('matches', id);
+    if (stored?.status !== 'scheduled' || stored.deletedAt !== null) throw new Error('This match was already started or removed in another tab.');
+    return (await update('matches', id, { ...setup, status })).id;
   });
 }
 

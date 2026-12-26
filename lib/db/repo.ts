@@ -104,6 +104,23 @@ export async function assertUniqueTeamName(db: CricScorerDB, team: Team): Promis
   if (clash) throw new DuplicateTeamNameError(team.name.trim());
 }
 
+/** A match row breaks a rule between its fields. The message is for the user. */
+export class MatchRuleError extends Error {
+  override name = 'MatchRuleError';
+}
+
+/** SR-23. Values that are not chosen yet (null, or an empty XI) are allowed. */
+function assertMatchRules(m: Match): void {
+  const all = [...m.xiA, ...m.xiB];
+  if (m.teamA === m.teamB) throw new MatchRuleError('Choose two different teams.');
+  if (new Set(all).size !== all.length) throw new MatchRuleError('A player can be only once in the two playing XIs.');
+  const inside = (id: string | null, xi: string[]) => id === null || xi.includes(id);
+  if (![m.captainA, m.keeperA].every((id) => inside(id, m.xiA)) || ![m.captainB, m.keeperB].every((id) => inside(id, m.xiB)))
+    throw new MatchRuleError('The captain and the wicket-keeper must be in the playing XI of their team.');
+  if (!inside(m.tossWinner, [m.teamA, m.teamB])) throw new MatchRuleError('The toss winner must be one of the two teams.');
+}
+const SETUP_FIELDS = ['teamA', 'teamB', 'xiA', 'xiB', 'captainA', 'captainB', 'keeperA', 'keeperB', 'tossWinner'];
+
 export function validate<T extends EntityTableName>(table: T, row: unknown): RowOf[T] {
   const parsed = schemaOf[table].safeParse(row);
   if (!parsed.success) throw new RowValidationError(table, parsed.error.issues);
@@ -132,6 +149,7 @@ export async function create<T extends RecordTable>(table: T, data: NewRow<T>): 
   const db = getDb();
   await db.transaction('rw', db.table(table), db.outbox, async () => {
     if (table === 'teams') await assertUniqueTeamName(db, row as Team);
+    if (table === 'matches') assertMatchRules(row as Match);
     await put(db, table, row, 'upsert');
   });
   return row;
@@ -157,6 +175,8 @@ export async function update<T extends RecordTable>(
       rev: existing.rev + 1,
     });
     if (table === 'teams') await assertUniqueTeamName(db, row as Team);
+    // A change of only the status or result must also work for old rows that break a newer rule.
+    if (table === 'matches' && SETUP_FIELDS.some((f) => f in patch)) assertMatchRules(row as Match);
     await put(db, table, row, 'upsert');
     return row;
   });
