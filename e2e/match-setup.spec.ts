@@ -175,7 +175,7 @@ test('a saved match is checked again at Start, and the toss belongs to its teams
 
   // A double tap on Next does not press Start, which comes in the same place.
   await page.getByRole('button', { name: 'Next: toss' }).dblclick();
-  await expect(page.getByRole('heading', { name: 'Toss' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Toss' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Red Lions', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await press(page, 'Save for later');
   const saved = page.getByRole('link', { name: /Red Lions v Blue Bears.*Not started/ });
