@@ -105,7 +105,7 @@ export default function Wizard({ match }: { match?: Match }) {
           {step !== 'teams' && <button type="button" className="btn" onClick={() => show(STEPS[STEPS.indexOf(step) - 1])}>Back</button>}
           <button type="submit" className="btn pri" disabled={busy}
             // The second tap of a double tap would press the button of the next step.
-            onClick={(e) => { if (e.detail > 1) e.preventDefault(); }}>{step === 'teams' ? 'Next: playing XI' : step === 'xi' ? 'Next: toss' : 'Start match'}</button>
+            onMouseDown={(e) => { if (e.detail > 1) e.preventDefault(); }} onClick={(e) => { if (e.detail > 1) e.preventDefault(); }}>{step === 'teams' ? 'Next: playing XI' : step === 'xi' ? 'Next: toss' : 'Start match'}</button>
           <button type="button" className="btn" disabled={busy}
             onClick={() => { const at = why('teams') ? 'teams' : 'xi', msg = why('teams') || tooMany(d, names); if (msg) fail(at, msg); else void save('scheduled'); }}>Save for later</button>
         </div>

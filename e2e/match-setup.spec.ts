@@ -175,7 +175,7 @@ test('a saved match is checked again at Start, and the toss belongs to its teams
 
   // A double tap on Next does not press Start, which comes in the same place.
   await page.getByRole('button', { name: 'Next: toss' }).dblclick();
-  await expect(page.getByRole('heading', { name: 'Toss' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Toss' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Red Lions', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await press(page, 'Save for later');
   const saved = page.getByRole('link', { name: /Red Lions v Blue Bears.*Not started/ });
@@ -201,4 +201,20 @@ test('a saved match is checked again at Start, and the toss belongs to its teams
   await press(page, 'Next: toss');
   await press(page, 'Start match');
   await expect(alert(page)).toHaveText('Choose who won the toss and what they chose.');
+});
+
+test('upcoming matches show the nearest date first and matches without a date last (AC-70)', async ({ page }) => {
+  await page.goto('/match?new=1');
+  await newTeam(page, 0, 'Red Lions');
+  await newTeam(page, 1, 'Blue Bears');
+  for (const [overs, date] of [['11', ''], ['12', '2027-03-01T10:00'], ['13', '2027-01-15T10:00']]) {
+    await page.goto('/match?new=1');
+    await page.getByLabel('Team 1', { exact: true }).selectOption('Red Lions');
+    await page.getByLabel('Team 2', { exact: true }).selectOption('Blue Bears');
+    await page.getByLabel('Overs per innings').fill(overs);
+    await page.getByLabel(/^Date and time/).fill(date);
+    await press(page, 'Save for later');
+    await expect(page.getByText(`${overs} overs a side`)).toBeVisible();
+  }
+  await expect(page.locator('.mcard .note')).toHaveText([/^13 overs/, /^12 overs/, /^11 overs/]);
 });

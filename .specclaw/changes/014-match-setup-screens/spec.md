@@ -2,7 +2,7 @@
 
 **Change:** 014-match-setup-screens
 **Created:** 2026-12-26
-**Status:** 🟡 Draft
+**Status:** Verified
 
 ## Overview
 

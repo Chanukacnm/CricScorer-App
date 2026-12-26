@@ -34,7 +34,8 @@ export default function Home() {
   );
 
   const live = matches?.filter(m => m.status === 'live') ?? [];
-  const next = matches?.filter(m => m.status === 'scheduled').reverse() ?? []; // the nearest date first
+  // The nearest date first, and matches without a date last ('9' sorts after every year).
+  const next = matches?.filter(m => m.status === 'scheduled').sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9')) ?? [];
   const done = matches?.filter(m => m.status === 'completed' || m.status === 'abandoned') ?? [];
 
   return (
