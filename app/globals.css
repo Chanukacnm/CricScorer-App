@@ -61,6 +61,8 @@ h3{font-size:20px;margin:0 0 8px}
 .opts button small{display:block;color:var(--mut);font-size:13px}
 .opts button[aria-pressed=true]{border-color:var(--red);background:var(--red);color:#fff}
 .opts button[aria-pressed=true] small{color:#ffe0e4}
+.opts.pick button[aria-pressed=true]{border-color:var(--g);background:var(--g)}
+.opts.pick button[aria-pressed=true] small{color:#cfe8da}
 .hint{background:var(--gold);color:#1c1600;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:15px}
 .errbar{background:var(--red);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:15px}
