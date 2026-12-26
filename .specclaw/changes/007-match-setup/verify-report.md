@@ -76,3 +76,7 @@ desktop.log  (1280 px): 38 passed
 ```
 
 I also ran `npm run typecheck` and `npm run check` once each: both clean. I did not run the build, Playwright or the unit tests.
+
+## Correction (2026-12-26, after the merge)
+
+`draft.test.ts` was not run when this report was written: the Vitest config did not collect it. So it was no valid proof for AC-9 and AC-70 then. Change 014 fixed the config, and its tests passed on the first run.
