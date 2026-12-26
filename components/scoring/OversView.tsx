@@ -1,7 +1,7 @@
-import { calc, type Match } from '@/lib/scoring';
+import { calc, type State } from '@/lib/domain/engine';
 import Chip from './Chip';
 
-export default function OversView({ m }: { m: Match }) {
+export default function OversView({ m }: { m: State }) {
   const T = m.cfg.teams;
   return (
     <section>
@@ -32,7 +32,7 @@ export default function OversView({ m }: { m: Match }) {
             <div className="olist">
               {all.length ? all.map((o, i) => ({ o, i })).reverse().map(({ o, i }) => (
                 <div className="orow" key={i}>
-                  <span className="num">Over {i + 1}<small>{o.bw != null ? c.bowl[o.bw] : ''}</small></span>
+                  <span className="num">Over {i + 1}<small>{o.bw != null ? c.W[o.bw].n : ''}</small></span>
                   <div className="chips">{o.b.map((e, j) => <Chip key={j} e={e} />)}</div>
                   <span className="num" style={{ textAlign: 'right' }}>{o.r}</span>
                 </div>

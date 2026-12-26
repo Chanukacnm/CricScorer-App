@@ -1,6 +1,6 @@
-import { calc, ovs, pl, rate, target, type Match } from '@/lib/scoring';
+import { calc, ovs, pl, rate, resultText, target, type State } from '@/lib/domain/engine';
 
-export default function Board({ m }: { m: Match }) {
+export default function Board({ m }: { m: State }) {
   const T = m.cfg.teams, k = m.inn.length - 1, inn = m.inn[k], c = calc(m, k);
   const maxBalls = m.cfg.overs * 6;
   const chasing = k === 1 && !m.result;
@@ -20,7 +20,7 @@ export default function Board({ m }: { m: Match }) {
           ? <span className="pill">{T[m.inn[0].bat].name}<b>{first.tot}/{first.wk}</b></span>
           : <span className="pill">Projected<b>{c.legal ? Math.round((c.tot / c.legal) * maxBalls) : 0}</b></span>}
       </div>
-      {m.result && <div className="chase done">{m.result}</div>}
+      {m.result && <div className="chase done">{resultText(m.result)}</div>}
       {chasing && <div className="chase">Need {pl(need, 'run')} from {pl(left, 'ball')} · target {target(m)}</div>}
     </div>
   );
