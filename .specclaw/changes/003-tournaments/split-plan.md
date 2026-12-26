@@ -1,7 +1,7 @@
 # Split plan: Tournaments
 
 **Created:** 2026-12-26
-**Status:** Waiting for the user's approval. No code is written before that.
+**Status:** ✅ Approved by the user on 2026-12-26, with the names box (015).
 
 Tournaments are too big for one PR (cap: 400 changed lines, tests not counted). This plan splits them into small changes, one PR each. Each one is deployed and checked on the live site before the next starts. The line counts are guesses. If a change grows over the cap, it is split again.
 
