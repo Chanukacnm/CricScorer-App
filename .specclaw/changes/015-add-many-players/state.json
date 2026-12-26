@@ -1,11 +1,12 @@
 {
   "change": "015-add-many-players",
-  "phase": "tasks",
+  "phase": "verify",
   "branch": "specclaw/015-add-many-players",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-26T16:35:55Z"},
     "spec": {"status":"done","at":"2026-12-26T16:35:55Z"},
-    "tasks": {"status":"done","at":"2026-12-26T16:35:55Z"}
+    "tasks": {"status":"done","at":"2026-12-26T16:35:55Z"},
+    "verify": {"status":"passed","at":"2026-12-26T16:54:09Z","verdict":"PASS"}
   }
 }
