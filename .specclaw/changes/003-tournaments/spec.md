@@ -2,7 +2,7 @@
 
 **Change:** 003-tournaments
 **Created:** 2026-12-24, split on 2026-12-26 (`split-plan.md`)
-**Status:** Ready to build
+**Status:** Verified
 
 ## Overview
 
