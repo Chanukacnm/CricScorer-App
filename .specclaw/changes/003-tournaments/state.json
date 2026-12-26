@@ -1,12 +1,13 @@
 {
   "change": "003-tournaments",
-  "phase": "verify",
+  "phase": "pr",
   "branch": "specclaw/003-tournaments",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T17:55:37Z"},
     "spec": {"status":"done","at":"2026-12-26T17:19:34Z"},
     "tasks": {"status":"done","at":"2026-12-26T17:19:34Z"},
-    "verify": {"status":"passed","at":"2026-12-26T17:43:33Z","verdict":"PASS"}
+    "verify": {"status":"passed","at":"2026-12-26T17:43:33Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-26T17:44:41Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/8"}
   }
 }
