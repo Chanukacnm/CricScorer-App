@@ -56,3 +56,5 @@ Split from 007 on 2026-12-26, by the rule in `002-match-scoring-v2/design.md` (R
 - A player in both playing XIs by mistake: refused in the wizard.
 - A team with fewer than 2 players in its squad: the XI step says so and offers New player.
 - An older match with no toss: the scorecard shows no toss line.
+- A fast double tap on Start or Save for later makes one match.
+- Two tabs on the same saved match: the last Save for later wins; a match that was started is never overwritten.
