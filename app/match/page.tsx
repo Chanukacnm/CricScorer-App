@@ -10,7 +10,7 @@ import { get } from '@/lib/db/repo';
 import Scorer from '@/components/scoring/Scorer';
 import Wizard from '@/components/match-setup/Wizard';
 
-const Setup = ({ children }: { children: ReactNode }) => <main className="band"><div className="wrap">{children}</div></main>;
+const Band = ({ children }: { children: ReactNode }) => <main className="band"><div className="wrap">{children}</div></main>;
 
 function Message({ title, text }: { title: string; text: string }) {
   return (
@@ -41,7 +41,7 @@ function MatchView({ id }: { id: string }) {
 
   if (data === undefined) return <Message title="Loading match" text="Opening the match from this device." />;
   if (data === null) return <Message title="Match not found" text="This match is not on this device. It may have been removed." />;
-  if (data.match) return <Setup><Wizard key={id} match={data.match} /></Setup>;
+  if (data.match) return <Band><Wizard key={id} match={data.match} /></Band>;
   if (data.error !== null || data.stored === null) return <Message title="This match cannot be shown" text={data.error ?? 'Unknown error.'} />;
   return <Scorer key={id} matchId={id} stored={data.stored} />;
 }
@@ -49,7 +49,7 @@ function MatchView({ id }: { id: string }) {
 function MatchPage() {
   const sp = useSearchParams();
   const id = sp.get('id');
-  if (sp.get('new')) return <Setup><Wizard /></Setup>;
+  if (sp.get('new')) return <Band><Wizard /></Band>;
   if (!id) return <Message title="Match not found" text="No match was chosen." />;
   return <MatchView id={id} />;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import PlayerForm from '@/components/players/PlayerForm';
 import TeamForm from '@/components/teams/TeamForm';
@@ -9,7 +9,7 @@ import { saveSetup } from '@/lib/db/matchStore';
 import { addToSquad, type SquadEntry } from '@/lib/db/repo';
 import type { TeamKey } from '@/lib/domain/scoring';
 import type { Match } from '@/lib/domain/types';
-import { newSide, problem, toDraft, toSetup, type Draft, type SideDraft, type Step } from './draft';
+import { newSide, problem, toDraft, tooMany, toSetup, type Draft, type SideDraft, type Step } from './draft';
 import TeamStep from './TeamStep';
 import TossStep from './TossStep';
 import XiStep from './XiStep';
@@ -37,10 +37,20 @@ export default function Wizard({ match }: { match?: Match }) {
   const names = { A: useTeam(typed.A.team || null)?.name ?? 'Team 1', B: useTeam(typed.B.team || null)?.name ?? 'Team 2' };
   const d: Draft = { ...typed, A: current(typed.A, squads.A), B: current(typed.B, squads.B) };
 
-  const set = (patch: Partial<Draft>) => setTyped((p) => ({ ...p, ...patch }));
-  const setSide = (k: TeamKey, patch: Partial<SideDraft>) => setTyped((p) => ({ ...p, [k]: { ...p[k], ...patch } }));
-  const why = () => problem(step, d, names, teams?.map((t) => t.id) ?? []);
-  const show = (to: Step) => { setErr(''); setStep(to); };
+  // A new step or form gets the focus, so the keyboard and a screen reader start at its top.
+  const box = useRef<HTMLDivElement>(null), shown = useRef(step + adding?.what);
+  useEffect(() => {
+    if (shown.current !== step + adding?.what) box.current?.querySelector<HTMLElement>('h2, input')?.focus();
+    shown.current = step + adding?.what;
+  }, [step, adding]);
+
+  const set = (patch: Partial<Draft>) => { setErr(''); setTyped((p) => ({ ...p, ...patch })); };
+  const setSide = (k: TeamKey, patch: Partial<SideDraft>) => { setErr(''); setTyped((p) => ({ ...p, [k]: { ...p[k], ...patch } })); };
+  // The toss was for the old teams.
+  const setTeam = (k: TeamKey, id: string) => set({ [k]: newSide(id), toss: '', decision: '' });
+  const why = (s: Step) => problem(s, d, names, teams?.map((t) => t.id) ?? []);
+  const fail = (at: Step, msg: string) => { setStep(at); setErr(msg); };
+  const show = (to: Step) => fail(to, '');
 
   async function save(status: 'scheduled' | 'live') {
     setBusy(true);
@@ -56,8 +66,9 @@ export default function Wizard({ match }: { match?: Match }) {
 
   function next(e: FormEvent) {
     e.preventDefault();
-    const msg = why();
-    if (msg) setErr(msg);
+    // Start checks every step again: a saved match opens at the second one, and a team or player may be archived since.
+    const wrong = step === 'toss' ? STEPS.find(why) : why(step) && step;
+    if (wrong) fail(wrong, why(wrong));
     else if (step === 'toss') void save('live');
     else show(STEPS[STEPS.indexOf(step) + 1]);
   }
@@ -66,7 +77,8 @@ export default function Wizard({ match }: { match?: Match }) {
     if (!adding) return;
     const { what, side } = adding;
     setAdding(null);
-    if (what === 'team') return setSide(side, newSide(id));
+    setErr('');
+    if (what === 'team') return setTeam(side, id);
     try {
       await addToSquad(d[side].team, id);
       setTyped((p) => ({ ...p, [side]: { ...p[side], xi: [...p[side].xi, id] } }));
@@ -78,24 +90,26 @@ export default function Wizard({ match }: { match?: Match }) {
 
   if (adding) {
     const form = { onSaved: (r: { id: string }) => void added(r.id), onCancel: () => setAdding(null) };
-    return adding.what === 'team' ? <TeamForm {...form} /> : <PlayerForm {...form} />;
+    return <div ref={box}>{adding.what === 'team' ? <TeamForm {...form} /> : <PlayerForm {...form} />}</div>;
   }
   return (
-    <section>
-      <h2>{TITLE[step]}</h2>
+    <div ref={box}>
+      <h2 tabIndex={-1}>{TITLE[step]}</h2>
       <p className="note">Step {STEPS.indexOf(step) + 1} of 3{step !== 'teams' && ` · ${names.A} v ${names.B}`}</p>
       <form onSubmit={next} noValidate aria-label={TITLE[step]}>
-        {step === 'teams' && <TeamStep d={d} teams={teams ?? []} set={set} setTeam={(k, id) => setSide(k, newSide(id))} onNew={(side) => setAdding({ what: 'team', side })} />}
+        {step === 'teams' && <TeamStep d={d} teams={teams ?? []} set={set} setTeam={setTeam} onNew={(side) => setAdding({ what: 'team', side })} />}
         {step === 'xi' && <XiStep d={d} names={names} squads={squads} setSide={setSide} onNew={(side) => setAdding({ what: 'player', side })} />}
         {step === 'toss' && <TossStep d={d} names={names} set={set} />}
         <p className="err full" role="alert">{err}</p>
         <div className="row full">
           {step !== 'teams' && <button type="button" className="btn" onClick={() => show(STEPS[STEPS.indexOf(step) - 1])}>Back</button>}
-          <button type="submit" className="btn pri" disabled={busy}>{step === 'teams' ? 'Next: playing XI' : step === 'xi' ? 'Next: toss' : 'Start match'}</button>
+          <button type="submit" className="btn pri" disabled={busy}
+            // The second tap of a double tap would press the button of the next step.
+            onClick={(e) => { if (e.detail > 1) e.preventDefault(); }}>{step === 'teams' ? 'Next: playing XI' : step === 'xi' ? 'Next: toss' : 'Start match'}</button>
           <button type="button" className="btn" disabled={busy}
-            onClick={() => { const msg = step === 'teams' ? why() : ''; if (msg) setErr(msg); else void save('scheduled'); }}>Save for later</button>
+            onClick={() => { const at = why('teams') ? 'teams' : 'xi', msg = why('teams') || tooMany(d, names); if (msg) fail(at, msg); else void save('scheduled'); }}>Save for later</button>
         </div>
       </form>
-    </section>
+    </div>
   );
 }

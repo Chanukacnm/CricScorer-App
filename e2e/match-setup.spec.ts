@@ -156,3 +156,49 @@ test('a player can be on one side only, and archived teams and players are not o
   await blue.click();
   await expect(red).toBeDisabled();
 });
+
+test('a saved match is checked again at Start, and the toss belongs to its teams (AC-9, AC-72)', async ({ page }) => {
+  await newMatch(page, [['Red Lions', ['Rita One', 'Rosa Two']], ['Blue Bears', ['Bea One', 'Bel Two']]]);
+  await page.goto('/match?new=1');
+  await page.getByLabel('Team 1', { exact: true }).selectOption('Red Lions');
+  await page.getByLabel('Team 2', { exact: true }).selectOption('Blue Bears');
+  await press(page, 'Next: playing XI');
+  await expect(page.getByRole('heading', { name: 'Playing XI' })).toBeFocused();
+  for (const [t, a, b] of [['Red Lions', 'Rita One', 'Rosa Two'], ['Blue Bears', 'Bea One', 'Bel Two']]) {
+    for (const p of [a, b]) await press(page, p);
+    for (const f of ['Captain', 'Wicket-keeper']) await squad(page, t).getByLabel(f).selectOption(a);
+  }
+  await press(page, 'Next: toss');
+  await press(page, 'Red Lions');
+  await press(page, 'Bat');
+  await press(page, 'Back');
+
+  // A double tap on Next does not press Start, which comes in the same place.
+  await page.getByRole('button', { name: 'Next: toss' }).dblclick();
+  await expect(page.getByRole('heading', { name: 'Toss' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Red Lions', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await press(page, 'Save for later');
+  const saved = page.getByRole('link', { name: /Red Lions v Blue Bears.*Not started/ });
+  await expect(saved).toBeVisible();
+
+  await page.goto('/teams');
+  await page.getByRole('link', { name: /Blue Bears/ }).click();
+  await page.getByRole('button', { name: 'Archive team' }).click();
+  await page.getByRole('button', { name: 'Yes, archive' }).click();
+  await expect(page).toHaveURL(/\/teams$/);
+  await page.goto('/');
+  await saved.click();
+  await press(page, 'Next: toss');
+  await press(page, 'Start match');
+  await expect(alert(page)).toHaveText('Choose both teams.');
+  await expect(page.getByRole('heading', { name: 'Teams and details' })).toBeVisible();
+
+  await newTeam(page, 1, 'Green Goats');
+  await expect(alert(page)).toHaveText('');
+  await press(page, 'Next: playing XI');
+  for (const p of ['Gina One', 'Gail Two']) await newPlayer(page, 'Green Goats', p);
+  for (const f of ['Captain', 'Wicket-keeper']) await squad(page, 'Green Goats').getByLabel(f).selectOption('Gina One');
+  await press(page, 'Next: toss');
+  await press(page, 'Start match');
+  await expect(alert(page)).toHaveText('Choose who won the toss and what they chose.');
+});

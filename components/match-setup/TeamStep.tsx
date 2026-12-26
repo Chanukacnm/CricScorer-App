@@ -20,7 +20,7 @@ export default function TeamStep({ d, teams, set, setTeam, onNew }: Props) {
             <option value="">Choose a team</option>
             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
-          <button type="button" className="btn mt" onClick={() => onNew(k)}>New team</button>
+          <button type="button" className="btn mt" aria-label={`New team for team ${i + 1}`} onClick={() => onNew(k)}>New team</button>
         </div>
       ))}
       <div>

@@ -34,7 +34,7 @@ export default function Home() {
   );
 
   const live = matches?.filter(m => m.status === 'live') ?? [];
-  const next = matches?.filter(m => m.status === 'scheduled') ?? [];
+  const next = matches?.filter(m => m.status === 'scheduled').reverse() ?? []; // the nearest date first
   const done = matches?.filter(m => m.status === 'completed' || m.status === 'abandoned') ?? [];
 
   return (
