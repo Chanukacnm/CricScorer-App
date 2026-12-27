@@ -1,6 +1,6 @@
 # Project Context
 
-_Last updated: 2026-12-26 (change 015-add-many-players)._
+_Last updated: 2026-12-26 (change 003-tournaments)._
 
 ## Architecture Overview
 
@@ -20,6 +20,8 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Key Patterns
 
+- A tournament and its team links are saved only with `saveTournament` in `lib/db/tournaments.ts`: all of it, or nothing. Its rules run on the device, so the sync server (005) must check them again.
+- A new page must be added to `ROUTES` in `public/sw.js`, or it does not open offline.
 - Every write goes through `lib/db/repo.ts`, which validates with the shared zod schemas and adds an outbox row.
 - A match setup is saved only with `saveSetup`; `assertMatchRules` in `repo.ts` refuses wrong teams, players and toss.
 - Match events are append-only. Undo sets `deletedAt` on the last live event.

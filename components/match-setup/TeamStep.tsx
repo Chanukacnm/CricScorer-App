@@ -3,7 +3,7 @@ import type { TeamKey } from '@/lib/domain/scoring';
 import type { BallType, Team } from '@/lib/domain/types';
 import type { Draft } from './draft';
 
-const BALLS: Record<BallType, string> = { tennis: 'Tennis ball', leather: 'Leather ball', other: 'Other' };
+export const BALL_LABELS: Record<BallType, string> = { tennis: 'Tennis ball', leather: 'Leather ball', other: 'Other' };
 
 interface Props {
   d: Draft; teams: Team[]; set: (patch: Partial<Draft>) => void;
@@ -30,7 +30,7 @@ export default function TeamStep({ d, teams, set, setTeam, onNew }: Props) {
       <div>
         <label htmlFor="ball">Ball</label>
         <select id="ball" value={d.ballType} onChange={(e) => set({ ballType: e.target.value as BallType })}>
-          {BALL_TYPES.map((b) => <option key={b} value={b}>{BALLS[b]}</option>)}
+          {BALL_TYPES.map((b) => <option key={b} value={b}>{BALL_LABELS[b]}</option>)}
         </select>
       </div>
       <div>

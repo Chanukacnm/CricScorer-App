@@ -26,8 +26,10 @@ Milestone M3 of the platform plan. It is item 6 of "Proposed Solution" in `001-f
 
 ## Impact
 
-- **Size:** architectural
+- **Size:** bounded, after the split
 - **Depends on:** changes 002, 006, 007 and 014 merged, deployed and checked on the live site. On 2026-12-26 the user chose to build tournaments and then player stats before the scoring extras (008 to 013). Until 010 and 011 are done, tournaments have no rain-shortened matches, no "no result" and no super over.
 - **Pull requests:** planned as smaller PRs, so each one stays near the 400-line cap. `/specclaw:plan` must split the task list for this before the build.
+
+**Split:** on 2026-12-26 the user approved `split-plan.md`. This change is now only "Create tournament"; the rest is in 016 to 020.
 
 **Decisions:** approved by the user on 2026-12-20 as part of 001. On 2026-12-24 the user chose to split 001 into one change per milestone. The decisions in the 001 proposal still apply.
