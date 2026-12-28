@@ -1,0 +1,11 @@
+{
+  "change": "017-points-table",
+  "phase": "build",
+  "branch": "specclaw/017-points-table",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-28T20:24:57Z"},
+    "spec": {"status":"done","at":"2026-12-28T20:24:57Z"},
+    "tasks": {"status":"done","at":"2026-12-28T20:24:57Z"}
+  }
+}
