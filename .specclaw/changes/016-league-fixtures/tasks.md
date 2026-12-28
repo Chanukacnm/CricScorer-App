@@ -17,8 +17,8 @@ One PR of about 300 changed lines (cap 400). Starts after: 003.
   - Estimate: small
   - Kind: backend
 
-- [ ] `T55` — Fixture list, match setup of a fixture, and Home (AC-40, AC-58, AC-107, AC-108, AC-109, AC-110, AC-111, AC-112)
-  - Files: components/tournaments/FixtureList.tsx, components/matches/MatchCard.tsx, app/tournament/page.tsx, app/match/page.tsx, app/page.tsx, components/match-setup/Wizard.tsx, components/match-setup/TeamStep.tsx, components/tournaments/TournamentForm.tsx, e2e/fixtures.spec.ts, e2e/offline.spec.ts, e2e/tournament.spec.ts
+- [x] `T55` — Fixture list, match setup of a fixture, and Home (AC-40, AC-58, AC-107, AC-108, AC-109, AC-110, AC-111, AC-112)
+  - Files: components/tournaments/FixtureList.tsx, components/matches/MatchCard.tsx, app/tournament/page.tsx, app/match/page.tsx, app/page.tsx, components/match-setup/Wizard.tsx, components/match-setup/TeamStep.tsx, e2e/fixtures.spec.ts, e2e/offline.spec.ts
   - Estimate: medium
   - Kind: frontend
   - Depends: T54

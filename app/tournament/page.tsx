@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BALL_LABELS } from '@/components/match-setup/TeamStep';
+import FixtureList from '@/components/tournaments/FixtureList';
 import TournamentForm from '@/components/tournaments/TournamentForm';
 import { count, dates } from '@/components/tournaments/TournamentList';
 import { useTournament } from '@/lib/db/hooks';
@@ -43,7 +44,8 @@ function TournamentPage() {
               {teams.map((x) => <li key={x.id}>{x.deletedAt === null ? <Link href={`/team?id=${encodeURIComponent(x.id)}`}>{x.name}</Link> : `${x.name} (archived)`}</li>)}
             </ul>
           </section>
-          <p className="note">Fixtures and the points table are coming soon. Sign in to invite co-admins: this is coming later.</p>
+          <FixtureList tournamentId={t.id} teams={teams} />
+          <p className="note">The points table is coming soon. Sign in to invite co-admins: this is coming later.</p>
           {error && <p className="errbar" role="alert">{error}</p>}
           {mode === 'view' ? (
             <div className="row">
