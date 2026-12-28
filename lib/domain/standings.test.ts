@@ -66,6 +66,19 @@ describe('AC-26: balls that count, from the engine', () => {
   const out = (g: Game) => g.add(playBall(g.state, {
     runs: 0, extra: 'none', boundary: false, wicket: { type: 'bowled', playerOut: g.state.cfg.teams[g.inn.bat].xi[g.inn.st!].id },
   }));
+  it('all out in 17.3 of 20 overs counts 120 balls, and all out on the last ball too', () => {
+    const { teams } = setup({}, 5); // 5 bowlers for 20 overs
+    for (const balls of [105, 120]) {
+      const g = new Game(setup({ overs: 20, teams: { ...teams, A: { ...teams.A, xi: teams.A.xi.slice(0, 2) } } }));
+      g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2)));
+      for (let i = 1; i <= balls; i++) {
+        if (i % 6 === 1) g.add(setBowler(g.state, b(1 + (Math.floor(i / 6) % 5))));
+        if (i < balls) one(g, 0); else out(g);
+      }
+      expect([g.state.inn[0].closed, g.state.inn[0].legal, oversBalls(g.state, 0)]).toEqual([true, balls, 120]);
+    }
+  });
+
   it('the full overs when all out, else the legal balls', () => {
     const g = new Game(setup({ overs: 2 }, 2));
     g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
@@ -99,6 +112,14 @@ describe('AC-20, AC-27: points and order', () => {
     expect(order(['X', 'Y', 'Z'], [small('Z', 'X'), small('Z', 'X'), big('Y', 'X')])).toBe('ZYX');
     // X beat Y, but Y has the better rate and the same points.
     expect(order(['X', 'Y', 'Z'], [small('X', 'Y'), big('Y', 'Z')])).toBe('YXZ');
+  });
+
+  it('the points of the tournament change the order', () => {
+    // X: 1 win, 2 losses. Y: 3 ties.
+    const tie = other('Y', 'Z', { kind: 'tie', text: 'Match tied' }, [inn('Y', 50, 60), inn('Z', 50, 60)]);
+    const loss = won('Z', inn('Z', 50, 60), inn('X', 49, 60)), m = [won('X', inn('X', 51, 60), inn('W', 50, 60)), loss, loss, tie, tie, tie];
+    const place = (r: typeof rules) => standings(['W', 'X', 'Y', 'Z'], r, m).map((x) => x.teamId).filter((t) => t === 'X' || t === 'Y').join('');
+    expect([place({ ...rules, pointsWin: 2 }), place({ ...rules, pointsWin: 4 })]).toEqual(['YX', 'XY']);
   });
 
   // A win and a loss by the same score: every team has the same points and net run rate.

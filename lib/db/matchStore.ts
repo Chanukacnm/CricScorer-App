@@ -39,7 +39,9 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
 }
 
 /** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
-export interface Figures { rev: number; result: MatchResult; innings: InningsScore[] }
+/** Add 1 when inningsScores() would give other numbers for an old match: then its balls are replayed. */
+export const FIGURES_VERSION = 1;
+export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[] }
 export const figuresKey = (matchId: string) => `figures:${matchId}`;
 
 /** The score of a match from its stored events. */
@@ -142,7 +144,7 @@ export async function saveAction(matchId: string, version: number, change: Chang
     const status = result ? 'completed' : 'live';
     if (match.status !== status) {
       const { rev } = await update('matches', matchId, { status, result });
-      if (result) await db.meta.put({ key: figuresKey(matchId), value: { rev, result, innings: inningsScores(state) } satisfies Figures });
+      if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, innings: inningsScores(state) } satisfies Figures });
     }
     return versionOf(after);
   });

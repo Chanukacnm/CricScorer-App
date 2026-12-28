@@ -36,7 +36,7 @@ NFR-1 (offline), NFR-2 (a table for 32 teams computes in under 500 ms), NFR-3 (p
 - [ ] **AC-62 (SR-20)** No new dependency; no key-shaped strings under `.specclaw/changes/`.
 
 **Security**
-- [ ] **SR-31** A finished match whose balls cannot be replayed, or whose stored result is not the result of its balls, is never counted (unit).
+- [ ] **SR-31** A finished match is counted only from a replay of its balls that gives its stored result; the replay of the last ball is saved for this (unit). Details: `security-requirements.md`.
 
 ## Edge Cases
 - A match that finished before this change has no saved figures: its balls are replayed.
