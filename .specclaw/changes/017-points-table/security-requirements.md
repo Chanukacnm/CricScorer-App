@@ -10,6 +10,6 @@
 
 ## Requirements
 
-- **SR-31** A finished match whose balls cannot be replayed, or whose stored result is not the result of its balls, is never counted: the page shows an error that names the match, and no table (unit test for both). (Integrity)
+- **SR-31** A finished match whose balls cannot be replayed, or whose stored result is not the result of its balls, is never counted: the page shows an error that names the match, and no table (unit test for both). Runs and overs that were saved on this device with the last ball are used only while the match row is unchanged. (Integrity)
 
 Still in force here: SR-16 (names show as text) and SR-17 (shared schemas).

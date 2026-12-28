@@ -70,6 +70,10 @@ th{color:var(--mut);font-weight:500;text-align:right;padding:6px;border-bottom:1
 td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:left}
 td.n{font-weight:600}
+.errbar a{color:inherit}
+.card li,.mcard b,.mcard .note,.errbar{overflow-wrap:anywhere}
+.points th,.points td{padding-inline:3px}
+.points tbody th{color:var(--ink);font-weight:600;font-size:inherit;overflow-wrap:anywhere;min-width:6em}
 td.d,th.d{text-align:left}
 td.d{color:var(--mut);font-size:14px}
 .strike::after{content:" *";color:var(--red)}

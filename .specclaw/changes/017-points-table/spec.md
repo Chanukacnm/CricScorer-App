@@ -39,6 +39,7 @@ NFR-1 (offline), NFR-2 (a table for 32 teams computes in under 500 ms), NFR-3 (p
 - [ ] **SR-31** A finished match whose balls cannot be replayed, or whose stored result is not the result of its balls, is never counted (unit).
 
 ## Edge Cases
+- A match that finished before this change has no saved figures: its balls are replayed.
 - A side won without facing a legal ball (first ball a wide): with no other match it has no NRR. The table shows a dash, and it sorts as 0.
 - Three or more teams level on points and NRR: head-to-head counts the wins in the matches between only these teams.
 - Two teams played twice and won one each: level, so the name decides.

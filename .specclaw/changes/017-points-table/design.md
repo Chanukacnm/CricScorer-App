@@ -8,7 +8,9 @@
 - **Head-to-head** is the number of wins in the matches between the teams that are level. This also works for more than 2 teams, where comparing pairs could go in a circle.
 - **Walk-over** (the stored type exists, no screen makes it yet): a win and a loss, left out of NRR.
 - **`lib/db/pointsTable.ts`**: `loadStandings(tournamentId)` reads the finished matches in one read transaction and replays their balls. Win and tie: the result of the balls must be the stored one (the kind and the winner; the text has team names, which can change). A `MatchDataError` is returned as `{ broken }` with the match, because the hook must not throw while the page renders.
-- **The table is not stored.** A stored table could be wrong after Undo. A finished match changes only together with its row (Undo opens it again), so the figures of a match are kept in memory by its id and `rev`. A big league is replayed only once per visit.
+- **The table is not stored.** A stored table could be wrong after Undo.
+- **The figures of one match are stored** (runs and balls of each innings), because reading the balls is slow: 496 matches of 20 overs have 140,000 balls and events, and the table took 9 s. `saveAction` writes them in the transaction of the last ball, into the `meta` table of this device (no new table, never synced), with the `rev` and result of the match. They are used only while the match has the same `rev` and result; else the balls are replayed.
+- **For 005:** a finished match that comes from another device has no figures here, so its balls are replayed each time. The sync should write them.
 - **`components/tournaments/PointsTable.tsx`** is shown above the teams on the tournament page. The letters are explained in a line below the table.
 - **018 and 019** must leave knockout matches out, and call `standings` once per group.
 - **New dependencies:** none.
