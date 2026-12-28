@@ -2,7 +2,7 @@
 
 **Change:** 016-league-fixtures
 **Created:** 2026-12-28
-**Status:** Draft
+**Status:** Verified
 
 ## Overview
 

@@ -1,11 +1,12 @@
 {
   "change": "016-league-fixtures",
-  "phase": "build",
+  "phase": "verify",
   "branch": "specclaw/016-league-fixtures",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-28T06:40:00Z"},
     "spec": {"status":"done","at":"2026-12-28T06:40:00Z"},
-    "tasks": {"status":"done","at":"2026-12-28T06:40:00Z"}
+    "tasks": {"status":"done","at":"2026-12-28T06:40:00Z"},
+    "verify": {"status":"passed","at":"2026-12-28T14:51:55Z","verdict":"PASS"}
   }
 }
