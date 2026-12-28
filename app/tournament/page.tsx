@@ -44,7 +44,6 @@ function TournamentPage() {
               {teams.map((x) => <li key={x.id}>{x.deletedAt === null ? <Link href={`/team?id=${encodeURIComponent(x.id)}`}>{x.name}</Link> : `${x.name} (archived)`}</li>)}
             </ul>
           </section>
-          <FixtureList tournamentId={t.id} teams={teams} />
           <p className="note">The points table is coming soon. Sign in to invite co-admins: this is coming later.</p>
           {error && <p className="errbar" role="alert">{error}</p>}
           {mode === 'view' ? (
@@ -59,6 +58,7 @@ function TournamentPage() {
               <button type="button" className="btn" onClick={() => setMode('view')}>Keep tournament</button>
             </div>
           )}
+          <FixtureList tournamentId={t.id} teams={teams} />
         </>
       )}
     </>

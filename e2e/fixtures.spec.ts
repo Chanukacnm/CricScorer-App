@@ -40,7 +40,9 @@ test('fixtures are made once or twice, shown by round, kept, and removed after a
   expect(resting.sort()).toEqual(['Red Lions', 'Blue Bears', odd].map((t) => `No match in this round: ${t}`).sort());
 
   await press(page, 'Remove all fixtures');
+  await expect(page.getByRole('button', { name: 'Keep fixtures' })).toBeFocused();
   await press(page, 'Keep fixtures');
+  await expect(title).toBeFocused();
   await expect(cards(page)).toHaveCount(3);
   await press(page, 'Remove all fixtures');
   await press(page, 'Yes, remove');
@@ -82,9 +84,8 @@ test('a fixture gets a date, ground and other teams, but keeps the overs and bal
   await expect(round(page, 2).getByRole('link')).toHaveText([/^Green Goats v Red Lions.*Jan 12, 2027, 3:30.PM · Main Park · Not started/]);
   // A fixture that has not started is not on Home.
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'New match' }).or(page.getByRole('link', { name: 'New match' }))).toBeVisible();
-  await expect(page.getByText('Loading matches')).toHaveCount(0);
-  await expect(page.getByText(/Goats/)).toHaveCount(0);
+  await expect(page.getByText('Tournament matches that have not started are in Tournaments.')).toBeVisible();
+  await expect(page.locator('.mcard')).toHaveCount(0);
 });
 
 test('a fixture is started, scored to its result, and blocks changes (AC-109, AC-110, AC-111, AC-112)', async ({ page }) => {
@@ -146,6 +147,8 @@ test('a fixture is started, scored to its result, and blocks changes (AC-109, AC
   await expect(round(page, 1).getByRole('link')).toHaveText([/Blue Bears won by 1 wicket.*View/]);
   await expect(round(page, 2).getByRole('link')).toHaveText([/Not started/]);
   await expect(page.getByRole('button', { name: 'Remove all fixtures' })).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.locator('.mcard')).toHaveText([/Red Lions v Blue Bears.*Blue Bears won by 1 wicket|Blue Bears v Red Lions.*Blue Bears won by 1 wicket/]);
 });
 
 test('fixtures of an archived tournament cannot be opened (SR-30)', async ({ page }) => {
@@ -157,4 +160,6 @@ test('fixtures of an archived tournament cannot be opened (SR-30)', async ({ pag
   await expect(page).toHaveURL(/\/tournaments$/);
   await page.goto(address!);
   await expect(page.getByText('The tournament of this match was archived.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'No matches yet' })).toBeVisible();
 });

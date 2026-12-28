@@ -156,6 +156,13 @@ describe('league fixtures', () => {
     const other = await saveTournament(null, cup, (await loadTournament(id))!.teams.map((t) => t.id));
     await makeFixtures(id, false);
     await makeFixtures(other, false);
+    const full = await stored();
+    let writes = 0;
+    const fail = () => { if (++writes === 3) throw new Error('disk full'); };
+    getDb().matches.hook('updating', fail);
+    await expect(removeFixtures(id)).rejects.toThrow('disk full');
+    getDb().matches.hook('updating').unsubscribe(fail);
+    expect(await stored()).toEqual(full);
     await removeFixtures(id);
     expect([(await fixtures(id)).length, (await fixtures(other)).length]).toEqual([0, 6]);
     await makeFixtures(id, true);

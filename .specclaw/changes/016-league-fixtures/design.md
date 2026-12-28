@@ -9,6 +9,6 @@
 - **Edit and start of a fixture** use the match setup (`Wizard`). With a tournament it opens at the first step, because that has the date and ground. It offers only the tournament's teams (archived ones too, they stay in the tournament), shows the overs and ball type as text, and goes back to the tournament after "Save for later".
 - **`saveSetup`** checks the same rules again for a match with a tournament, in its transaction.
 - **`FixtureList.tsx`** shows the rounds. **`MatchCard.tsx`** is taken out of Home and used in both.
-- **Home** leaves out fixtures that have not started: a league can have 992, and they would hide the other matches.
+- **Home** leaves out fixtures that have not started: a league can have 992, and they would hide the other matches. A line there points to Tournaments.
 - **Order inside a round:** by date, then by name of the first team. Matches without a date are last.
 - **New dependencies:** none.

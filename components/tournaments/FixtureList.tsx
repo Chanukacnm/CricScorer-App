@@ -21,6 +21,12 @@ export default function FixtureList({ tournamentId, teams }: { tournamentId: str
   const order = (m: Match) => `${m.startsAt ?? '9'} ${names.get(m.teamA)}`;
   const rounds = [...new Set(matches.map((m) => m.round))].sort((a, b) => (a ?? 0) - (b ?? 0));
 
+  /** The pressed button goes away, so the focus goes to the title. */
+  function close() {
+    setAsking(false);
+    title.current?.focus();
+  }
+
   async function run(work: () => Promise<void>) {
     if (working.current) return; // a second fast tap
     working.current = true;
@@ -28,13 +34,11 @@ export default function FixtureList({ tournamentId, teams }: { tournamentId: str
     setErr('');
     try {
       await work();
-      // The button that was pressed goes away, so the focus goes to the title.
-      title.current?.focus();
     } catch (e) {
       console.error('CricScorer: could not change the fixtures', tournamentId, e);
       setErr(e instanceof TournamentRuleError ? e.message : 'The fixtures could not be saved. Please try again.');
     }
-    setAsking(false);
+    close();
     working.current = false;
     setBusy(false);
   }
@@ -71,7 +75,7 @@ export default function FixtureList({ tournamentId, teams }: { tournamentId: str
         <div className="row mt" role="group" aria-label="Confirm remove">
           <span>Remove all fixtures? Their dates, grounds and players are lost.</span>
           <button type="button" className="btn red" disabled={busy} onClick={() => run(() => removeFixtures(tournamentId))}>Yes, remove</button>
-          <button type="button" className="btn" onClick={() => setAsking(false)}>Keep fixtures</button>
+          <button type="button" className="btn" autoFocus onClick={close}>Keep fixtures</button>
         </div>
       ) : <button type="button" className="btn mt" onClick={() => setAsking(true)}>Remove all fixtures</button>)}
     </section>

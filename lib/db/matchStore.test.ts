@@ -178,6 +178,7 @@ describe('match setup', () => {
     for (const [patch, why] of [
       [{ overs: 6 }, 'sets the overs'], [{ ballType: 'leather' }, 'sets the overs'],
       [{ ...alone, teamB: outside }, 'in the tournament'], [{ ...alone, teamB: crypto.randomUUID() }, 'in the tournament'],
+      [{ xiA: [], captainA: null, keeperA: null, tossWinner: null, tossDecision: null, teamA: outside }, 'in the tournament'],
     ] as [Partial<MatchSetup>, string][]) await expect(saveSetup(id, { ...s, ...patch }, 'scheduled'), why).rejects.toThrow(why);
     expect(await rows()).toEqual(before);
 
@@ -188,7 +189,7 @@ describe('match setup', () => {
     const next = (await listMatches({ tournamentId: cup, status: 'scheduled' }))[0].id;
     await archive('tournaments', cup);
     const after = await rows();
-    await expect(saveSetup(next, s, 'live')).rejects.toThrow('was archived');
+    for (const status of ['live', 'scheduled'] as const) await expect(saveSetup(next, s, status)).rejects.toThrow('was archived');
     expect(await rows()).toEqual(after);
   });
 
