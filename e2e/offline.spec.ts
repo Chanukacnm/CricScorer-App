@@ -86,6 +86,9 @@ test('with the network off every page opens and a match is created, scored and k
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Rain Cup' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Teams (2)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Teams play once' }).click();
+  await page.getByRole('link', { name: 'Hill Hawks v Valley Voles' }).click();
+  await expect(page.getByRole('heading', { name: 'Teams and details' })).toBeVisible();
   await page.goto('/players');
   await page.getByRole('link', { name: /Harry Hawk/ }).click();
   await expect(page).toHaveURL(/\/player\?id=/);

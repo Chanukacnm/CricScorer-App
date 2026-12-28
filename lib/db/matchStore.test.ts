@@ -5,8 +5,9 @@ import * as v1 from '../domain/scoring';
 import { newMatch, sampleMatch } from '../domain/scoring';
 import { loadLegacyMatch, saveLegacyMatch, StaleMatchError } from './legacy';
 import { loadMatch, saveAction, saveSetup, toRows, type MatchSetup, type StoredMatch } from './matchStore';
-import { create, update } from './repo';
+import { archive, create, listMatches, update } from './repo';
 import { deleteDb, getDb } from './schema';
+import { makeFixtures, saveTournament } from './tournaments';
 
 beforeEach(() => deleteDb());
 
@@ -161,6 +162,35 @@ describe('match setup', () => {
       await expect(update('matches', saved, patch), why).rejects.toThrow(why);
     }
     expect(await rows()).toEqual(before);
+  });
+
+  it('SR-30: a fixture keeps the overs, ball type and teams of its tournament', async () => {
+    const s = done(await twoTeams());
+    const team = async (name: string) => (await create('teams', { name, shortName: 'TM', colour: '#1e88e5', logoPath: null })).id;
+    const third = await team('Greens'), outside = await team('Greys');
+    const cup = await saveTournament(null, {
+      name: 'Cup', startsOn: '2027-01-10', endsOn: null, ballType: 'tennis', overs: 5, pointsWin: 2, pointsTie: 1, pointsNr: 1,
+    }, [s.teamA, s.teamB, third]);
+    await makeFixtures(cup, false);
+    const { id, round } = (await listMatches({ tournamentId: cup }))[0];
+    const before = await rows();
+    const alone = { xiB: [], captainB: null, keeperB: null };
+    for (const [patch, why] of [
+      [{ overs: 6 }, 'sets the overs'], [{ ballType: 'leather' }, 'sets the overs'],
+      [{ ...alone, teamB: outside }, 'in the tournament'], [{ ...alone, teamB: crypto.randomUUID() }, 'in the tournament'],
+      [{ xiA: [], captainA: null, keeperA: null, tossWinner: null, tossDecision: null, teamA: outside }, 'in the tournament'],
+    ] as [Partial<MatchSetup>, string][]) await expect(saveSetup(id, { ...s, ...patch }, 'scheduled'), why).rejects.toThrow(why);
+    expect(await rows()).toEqual(before);
+
+    await saveSetup(id, { ...s, ...alone, teamB: third, ground: 'Main Park' }, 'scheduled');
+    await saveSetup(id, s, 'live');
+    expect(await getDb().matches.get(id)).toMatchObject({ status: 'live', tournamentId: cup, stage: 'league', round, teamA: s.teamA, teamB: s.teamB });
+
+    const next = (await listMatches({ tournamentId: cup, status: 'scheduled' }))[0].id;
+    await archive('tournaments', cup);
+    const after = await rows();
+    for (const status of ['live', 'scheduled'] as const) await expect(saveSetup(next, s, status)).rejects.toThrow('was archived');
+    expect(await rows()).toEqual(after);
   });
 
   it('an old match that breaks a rule can still be finished', async () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import NamesBox from '@/components/players/NamesBox';
 import PlayerForm from '@/components/players/PlayerForm';
@@ -9,7 +10,7 @@ import { useSquad, useTeam, useTeams } from '@/lib/db/hooks';
 import { saveSetup } from '@/lib/db/matchStore';
 import { addToSquad, type SquadEntry } from '@/lib/db/repo';
 import type { TeamKey } from '@/lib/domain/scoring';
-import type { Match } from '@/lib/domain/types';
+import type { Match, Team, Tournament } from '@/lib/domain/types';
 import { newSide, problem, toDraft, tooMany, toSetup, type Draft, type SideDraft, type Step } from './draft';
 import TeamStep from './TeamStep';
 import TossStep from './TossStep';
@@ -25,15 +26,16 @@ function current(s: SideDraft, squad: SquadEntry[] | undefined): SideDraft {
   return { ...s, xi, captain: xi.includes(s.captain) ? s.captain : '', keeper: xi.includes(s.keeper) ? s.keeper : '' };
 }
 
-/** Sets up a match in three steps. `match` is a match that was saved for later. */
-export default function Wizard({ match }: { match?: Match }) {
+/** Sets up a match in three steps. `match` is a match that was saved for later, `cup` is its tournament. */
+export default function Wizard({ match, cup }: { match?: Match; cup?: { tournament: Tournament; teams: Team[] } }) {
   const router = useRouter();
   const [typed, setTyped] = useState<Draft>(() => toDraft(match));
-  const [step, setStep] = useState<Step>(match ? 'xi' : 'teams');
+  const [step, setStep] = useState<Step>(match && !cup ? 'xi' : 'teams'); // a fixture still needs its date and ground
   const [adding, setAdding] = useState<{ what: 'team' | 'player' | 'names'; side: TeamKey } | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const teams = useTeams();
+  const active = useTeams(), teams = cup?.teams ?? active;
+  const home = cup ? `/tournament?id=${cup.tournament.id}` : '/';
   const squads = { A: useSquad(typed.A.team || null), B: useSquad(typed.B.team || null) };
   const names = { A: useTeam(typed.A.team || null)?.name ?? 'Team 1', B: useTeam(typed.B.team || null)?.name ?? 'Team 2' };
   const d: Draft = { ...typed, A: current(typed.A, squads.A), B: current(typed.B, squads.B) };
@@ -57,7 +59,7 @@ export default function Wizard({ match }: { match?: Match }) {
     setBusy(true);
     try {
       const id = await saveSetup(match?.id ?? null, toSetup(d), status);
-      router.push(status === 'live' ? `/match?id=${id}` : '/');
+      router.push(status === 'live' ? `/match?id=${id}` : home);
     } catch (e) {
       console.error('CricScorer: could not save the match setup', e);
       setErr(`The match was not saved. ${e instanceof Error ? e.message : String(e)}`);
@@ -106,10 +108,11 @@ export default function Wizard({ match }: { match?: Match }) {
   }
   return (
     <div ref={box}>
+      {cup && <p><Link href={home}>← {cup.tournament.name}</Link></p>}
       <h2 tabIndex={-1}>{TITLE[step]}</h2>
       <p className="note">Step {STEPS.indexOf(step) + 1} of 3{step !== 'teams' && ` · ${names.A} v ${names.B}`}</p>
       <form onSubmit={next} noValidate aria-label={TITLE[step]}>
-        {step === 'teams' && <TeamStep d={d} teams={teams ?? []} set={set} setTeam={setTeam} onNew={(side) => setAdding({ what: 'team', side })} />}
+        {step === 'teams' && <TeamStep d={d} teams={teams ?? []} cup={cup?.tournament} set={set} setTeam={setTeam} onNew={(side) => setAdding({ what: 'team', side })} />}
         {step === 'xi' && <XiStep d={d} names={names} squads={squads} setSide={setSide} onNew={(side, what) => setAdding({ what, side })} />}
         {step === 'toss' && <TossStep d={d} names={names} set={set} />}
         <p className="err full" role="alert">{err}</p>

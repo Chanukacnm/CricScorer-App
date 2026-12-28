@@ -1,0 +1,83 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import MatchCard from '@/components/matches/MatchCard';
+import { useMatches } from '@/lib/db/hooks';
+import { makeFixtures, removeFixtures, TournamentRuleError } from '@/lib/db/tournaments';
+import type { Match, Team } from '@/lib/domain/types';
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export default function FixtureList({ tournamentId, teams }: { tournamentId: string; teams: Team[] }) {
+  const matches = useMatches({ tournamentId });
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const title = useRef<HTMLHeadingElement>(null), working = useRef(false);
+  if (!matches) return <p className="note">Loading fixtures…</p>;
+
+  const names = new Map(teams.map((t) => [t.id, t.name]));
+  // By date, matches without a date last ('9' sorts after every year), then by the first team.
+  const order = (m: Match) => `${m.startsAt ?? '9'} ${names.get(m.teamA)}`;
+  const rounds = [...new Set(matches.map((m) => m.round))].sort((a, b) => (a ?? 0) - (b ?? 0));
+
+  /** The pressed button goes away, so the focus goes to the title. */
+  function close() {
+    setAsking(false);
+    title.current?.focus();
+  }
+
+  async function run(work: () => Promise<void>) {
+    if (working.current) return; // a second fast tap
+    working.current = true;
+    setBusy(true);
+    setErr('');
+    try {
+      await work();
+    } catch (e) {
+      console.error('CricScorer: could not change the fixtures', tournamentId, e);
+      setErr(e instanceof TournamentRuleError ? e.message : 'The fixtures could not be saved. Please try again.');
+    }
+    close();
+    working.current = false;
+    setBusy(false);
+  }
+
+  return (
+    <section className="card mt" aria-labelledby="fix-h">
+      <h3 id="fix-h" ref={title} tabIndex={-1}>Fixtures ({matches.length})</h3>
+      <p className="err" role="alert">{err}</p>
+      {matches.length === 0 && (
+        <>
+          <p>Make all matches of the league. You can set the date and ground of each match after that.</p>
+          <div className="row">
+            <button type="button" className="btn pri" disabled={busy} onClick={() => run(() => makeFixtures(tournamentId, false))}>Teams play once</button>
+            <button type="button" className="btn pri" disabled={busy} onClick={() => run(() => makeFixtures(tournamentId, true))}>Teams play twice</button>
+          </div>
+        </>
+      )}
+      {rounds.map((round) => {
+        const list = matches.filter((m) => m.round === round).sort((a, b) => order(a).localeCompare(order(b)));
+        const rest = teams.filter((t) => !list.some((m) => m.teamA === t.id || m.teamB === t.id));
+        return (
+          <div key={round} role="group" aria-label={`Round ${round}`}>
+            <h4>Round {round}</h4>
+            <ul className="mlist">
+              {list.map((m) => (
+                <MatchCard key={m.id} match={m} names={names} info={[m.startsAt ? when(m.startsAt) : 'No date yet', m.ground].filter(Boolean).join(' · ')} />
+              ))}
+            </ul>
+            {rest.length > 0 && <p className="note">No match in this round: {rest.map((t) => t.name).join(', ')}</p>}
+          </div>
+        );
+      })}
+      {matches.length > 0 && matches.every((m) => m.status === 'scheduled') && (asking ? (
+        <div className="row mt" role="group" aria-label="Confirm remove">
+          <span>Remove all fixtures? Their dates, grounds and players are lost.</span>
+          <button type="button" className="btn red" disabled={busy} onClick={() => run(() => removeFixtures(tournamentId))}>Yes, remove</button>
+          <button type="button" className="btn" autoFocus onClick={close}>Keep fixtures</button>
+        </div>
+      ) : <button type="button" className="btn mt" onClick={() => setAsking(true)}>Remove all fixtures</button>)}
+    </section>
+  );
+}
