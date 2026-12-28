@@ -14,6 +14,6 @@
 - **`components/tournaments/PointsTable.tsx`** is shown above the teams on the tournament page. The letters are explained in a line below the table.
 - **Finished** is every status except `scheduled` and `live`: 010 stores a no result with the status `abandoned`.
 - **018 and 019** must leave knockout matches out, and call `standings` once per group.
-- **NFR-2:** the sums take a few milliseconds; reading is the slow part. It has no automatic test, the times are in `reports/T56.md`. A match without saved figures (finished before this change, or from sync later) takes about 20 ms each time the page opens.
+- **NFR-2:** with the figures read, the sums for 992 matches of 32 teams take about 0.1 s (measured by hand, limit 0.5 s); reading is the slow part. It has no automatic test, the times are in `reports/T56.md`. A match without saved figures (finished before this change, or from sync later) takes about 20 ms each time the page opens.
 - **Accepted for now:** `no_result` is not compared with the balls; replay does not see a missing `seq`; a match with a team outside the tournament is named "Unknown team". No screen can write such rows. 005 must validate them.
 - **New dependencies:** none.
