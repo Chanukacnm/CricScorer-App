@@ -12,7 +12,7 @@ One PR of about 300 changed lines (cap 400). Starts after: 003.
 
 ### Wave 1
 
-- [ ] `T54` — Round robin, make and remove fixtures, and the rules of the write path (AC-23, AC-110, AC-111, SR-30)
+- [x] `T54` — Round robin, make and remove fixtures, and the rules of the write path (AC-23, AC-110, AC-111, SR-30)
   - Files: lib/domain/fixtures.ts, lib/domain/fixtures.test.ts, lib/db/tournaments.ts, lib/db/tournaments.test.ts, lib/db/matchStore.ts, lib/db/matchStore.test.ts
   - Estimate: small
   - Kind: backend

@@ -5,8 +5,9 @@ import { undoEvents } from '../domain/actions';
 import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
 import type { EventDraft, Match, MatchEvent, Player, Team } from '../domain/types';
 import { StaleMatchError } from './legacy';
-import { create, get, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
+import { create, get, MatchRuleError, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
 import { getDb } from './schema';
+import { loadTournament } from './tournaments';
 
 /** `events` holds every stored event, the undone ones too: they keep their place in the order. */
 export interface StoredMatch { m: State; events: MatchEvent[]; version: number }
@@ -84,12 +85,20 @@ export async function saveSetup(id: string | null, setup: MatchSetup, status: 's
   if (status === 'live' && (!tossWinner || !tossDecision || xiA.length < 2 || xiB.length < 2))
     throw new Error('Choose at least 2 players for each team and the toss before you start.');
   const db = getDb();
-  return db.transaction('rw', db.matches, db.outbox, async () => {
+  return db.transaction('rw', [db.matches, db.teams, db.tournaments, db.tournamentTeams, db.outbox], async () => {
     if (id === null) return (await create('matches', {
       ...setup, status, tournamentId: null, stage: null, round: null, groupNo: null, bracketSlot: null, result: null, shareId: null, shareEnabled: false,
     })).id;
     const stored = await get('matches', id);
     if (stored?.status !== 'scheduled' || stored.deletedAt !== null) throw new Error('This match was already started or removed in another tab.');
+    if (stored.tournamentId !== null) {
+      const found = await loadTournament(stored.tournamentId);
+      if (!found) throw new MatchRuleError('The tournament of this match was archived.');
+      if (setup.overs !== found.tournament.overs || setup.ballType !== found.tournament.ballType)
+        throw new MatchRuleError('The tournament sets the overs and the ball type.');
+      if (![setup.teamA, setup.teamB].every((t) => found.teams.some((x) => x.id === t)))
+        throw new MatchRuleError('Both teams must be in the tournament.');
+    }
     return (await update('matches', id, { ...setup, status })).id;
   });
 }

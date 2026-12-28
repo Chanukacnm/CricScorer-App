@@ -1,6 +1,7 @@
 // Tournaments together with their teams.
+import { roundRobin } from '../domain/fixtures';
 import type { Team, Tournament } from '../domain/types';
-import { archive, create, get, listActive, RecordNotFoundError, update, type NewRow } from './repo';
+import { archive, create, get, listActive, listMatches, RecordNotFoundError, update, type NewRow } from './repo';
 import { getDb } from './schema';
 
 export const MIN_TEAMS = 2;
@@ -20,8 +21,9 @@ const activeLinks = async (tournamentId: string) =>
 /** Stores a new tournament (`id` null) or an edit, with exactly these teams: all of it, or nothing. Returns the id. */
 export async function saveTournament(id: string | null, details: TournamentDetails, teamIds: string[]): Promise<string> {
   const db = getDb();
-  return db.transaction('rw', db.teams, db.tournaments, db.tournamentTeams, db.outbox, async () => {
-    if (id !== null && (await get('tournaments', id))?.deletedAt !== null) throw new RecordNotFoundError('tournaments', id);
+  return db.transaction('rw', [db.teams, db.tournaments, db.tournamentTeams, db.matches, db.outbox], async () => {
+    const stored = id === null ? null : await get('tournaments', id);
+    if (id !== null && stored?.deletedAt !== null) throw new RecordNotFoundError('tournaments', id);
     if (details.endsOn !== null && details.endsOn < details.startsOn) throw new TournamentRuleError('The end date cannot be before the start date.');
     if (new Set(teamIds).size !== teamIds.length) throw new TournamentRuleError('A team can be only once in a tournament.');
     if (teamIds.length < MIN_TEAMS || teamIds.length > MAX_TEAMS)
@@ -31,6 +33,11 @@ export async function saveTournament(id: string | null, details: TournamentDetai
     // A team that was archived after it joined can stay.
     if ((await db.teams.bulkGet(added)).some((t) => !t || t.deletedAt !== null))
       throw new TournamentRuleError('A chosen team was archived or removed. Choose the teams again.');
+    if (stored && (added.length > 0 || links.length !== teamIds.length || details.overs !== stored.overs || details.ballType !== stored.ballType)) {
+      const fixtures = await listMatches({ tournamentId: stored.id });
+      if (fixtures.length > 0) throw new TournamentRuleError(`The teams, overs and ball type cannot change ${
+        fixtures.some((m) => m.status !== 'scheduled') ? 'after a match has started.' : 'while there are fixtures. Remove the fixtures first.'}`);
+    }
 
     const saved = id === null
       ? await create('tournaments', { ...details, format: 'league', groups: 1, qualifyPerGroup: null, shareId: null, shareEnabled: false })
@@ -53,6 +60,32 @@ export async function loadTournament(id: string): Promise<{ tournament: Tourname
       return team;
     });
     return { tournament, teams: (await Promise.all(teams)).sort((a, b) => a.name.localeCompare(b.name)) };
+  });
+}
+
+/** Makes all matches of a league: all of them, or none. */
+export async function makeFixtures(id: string, double: boolean): Promise<void> {
+  const db = getDb();
+  await db.transaction('rw', [db.teams, db.tournaments, db.tournamentTeams, db.matches, db.outbox], async () => {
+    const found = await loadTournament(id);
+    if (!found) throw new RecordNotFoundError('tournaments', id);
+    if ((await listMatches({ tournamentId: id })).length > 0) throw new TournamentRuleError('This tournament has fixtures already.');
+    const { overs, ballType } = found.tournament;
+    for (const pairing of roundRobin(found.teams.map((t) => t.id), double)) await create('matches', {
+      ...pairing, overs, ballType, tournamentId: id, stage: 'league', status: 'scheduled', groupNo: null, bracketSlot: null, ground: null, startsAt: null,
+      tossWinner: null, tossDecision: null, xiA: [], xiB: [], captainA: null, captainB: null, keeperA: null, keeperB: null,
+      result: null, shareId: null, shareEnabled: false,
+    });
+  });
+}
+
+/** Removes all fixtures, so that they can be made again. Refused when a match has started: no score is lost. */
+export async function removeFixtures(id: string): Promise<void> {
+  const db = getDb();
+  await db.transaction('rw', db.matches, db.outbox, async () => {
+    const fixtures = await listMatches({ tournamentId: id });
+    if (fixtures.some((m) => m.status !== 'scheduled')) throw new TournamentRuleError('A match has started, so the fixtures cannot be removed.');
+    for (const m of fixtures) await archive('matches', m.id);
   });
 }
 
