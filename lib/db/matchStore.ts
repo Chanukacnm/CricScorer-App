@@ -38,9 +38,9 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
   return events.map((e) => (gone.has(e.id) ? { ...e, deletedAt: ts, updatedAt: ts, rev: e.rev + 1 } : e));
 }
 
-/** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
 /** Add 1 when inningsScores() would give other numbers for an old match: then its balls are replayed. */
 export const FIGURES_VERSION = 1;
+/** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
 export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[] }
 export const figuresKey = (matchId: string) => `figures:${matchId}`;
 
