@@ -82,6 +82,17 @@ test('with the network off every page opens and a match is created, scored and k
   await page.getByRole('button', { name: 'Teams play once' }).click();
   await page.getByRole('link', { name: 'Hill Hawks v Valley Voles' }).click();
   await expect(page.getByRole('heading', { name: 'Teams and details' })).toBeVisible();
+  // A knockout draw and its bracket.
+  await page.goto('/tournaments');
+  await page.getByRole('button', { name: 'New tournament' }).click();
+  await page.getByLabel('Tournament name').fill('Sun Cup');
+  await page.getByLabel('Start date').fill('2027-01-10');
+  await page.getByLabel('Format').selectOption({ label: 'Knockout' });
+  for (const t of ['Hill Hawks', 'Valley Voles']) await page.getByRole('button', { name: t }).click();
+  await page.getByRole('button', { name: 'Create tournament' }).click();
+  await page.getByRole('button', { name: 'Make the draw' }).click();
+  await page.reload();
+  await expect(page.getByRole('group', { name: 'Final' })).toContainText('Hill Hawks');
   await page.goto('/players');
   await page.getByRole('link', { name: /Harry Hawk/ }).click();
   await expect(page).toHaveURL(/\/player\?id=/);

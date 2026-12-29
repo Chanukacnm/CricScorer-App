@@ -15,7 +15,7 @@ A tournament can have the format knockout. The app makes a random draw, shows th
 
 ### In Scope
 - Format knockout for 2 to 32 teams, with byes in the first round
-- Random draw, and swapping two teams before the first match starts
+- Random draw; it can be removed and made again before the first match starts
 - Bracket on the tournament page; the next match is made when its two teams are known
 - Walk-over, and choosing who goes through after a tie
 - Undo of a result while the next match has not started
@@ -23,13 +23,14 @@ A tournament can have the format knockout. The app makes a random draw, shows th
 
 ### Out of Scope
 - Groups before the knockout (019), super over (011), no result (010)
+- Swapping two teams in the draw (021, taken out because of the size cap)
 - Match for the third place; dates for matches whose teams are not known yet
 - Walk-over after a match has started
 
 ## Impact
 
 - **Size:** bounded
-- **Estimated production lines:** about 390 (cap 400)
+- **Estimated production lines:** about 385 (cap 400)
 - **Depends on:** 016
 
 ## Open Questions

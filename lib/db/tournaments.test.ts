@@ -4,7 +4,7 @@ import { deleteDb, getDb } from './schema';
 import { listTournaments, loadTournament, makeFixtures, removeFixtures, saveTournament, TournamentRuleError, type TournamentDetails } from './tournaments';
 
 const cup: TournamentDetails = {
-  name: 'Club Cup', startsOn: '2027-01-10', endsOn: '2027-01-20', ballType: 'tennis', overs: 10, pointsWin: 2, pointsTie: 1, pointsNr: 1,
+  name: 'Club Cup', format: 'league', startsOn: '2027-01-10', endsOn: '2027-01-20', ballType: 'tennis', overs: 10, pointsWin: 2, pointsTie: 1, pointsNr: 1,
 };
 const makeTeams = async (n: number) => {
   const ids: string[] = [];

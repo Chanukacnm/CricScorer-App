@@ -7,7 +7,7 @@ import { useTeams } from '@/lib/db/hooks';
 import { RowValidationError } from '@/lib/db/repo';
 import { saveTournament, TournamentRuleError } from '@/lib/db/tournaments';
 import { BALL_TYPES } from '@/lib/domain/schemas';
-import type { BallType, Team, Tournament } from '@/lib/domain/types';
+import type { BallType, Team, Tournament, TournamentFormat } from '@/lib/domain/types';
 
 const POINTS = [['pointsWin', 'Points for a win'], ['pointsTie', 'Points for a tie'], ['pointsNr', 'Points for no result']] as const;
 const MESSAGES: Record<string, string> = {
@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   overs: 'Overs must be a whole number from 1 to 50.',
   ...Object.fromEntries(POINTS.map(([k, label]) => [k, `${label} must be a whole number from 0 to 10.`])),
 };
+/** Groups come with 019. */
+export const FORMATS: Partial<Record<TournamentFormat, string>> = { league: 'League', knockout: 'Knockout' };
 /** An empty field is not 0: it gives NaN, which the save refuses. */
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : Number.NaN);
 
@@ -28,6 +30,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
     pointsWin: String(t?.pointsWin ?? 2), pointsTie: String(t?.pointsTie ?? 1), pointsNr: String(t?.pointsNr ?? 1),
   });
   const [ballType, setBallType] = useState<BallType>(t?.ballType ?? 'tennis');
+  const [format, setFormat] = useState<TournamentFormat>(t?.format ?? 'league');
   const [picked, setPicked] = useState(joined.map((x) => x.id));
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState('');
@@ -63,7 +66,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
     setBusy(true);
     try {
       onSaved(await saveTournament(t?.id ?? null, {
-        name: v.name.trim(), startsOn: v.startsOn, endsOn: v.endsOn || null, ballType, overs: whole(v.overs),
+        name: v.name.trim(), format, startsOn: v.startsOn, endsOn: v.endsOn || null, ballType, overs: whole(v.overs),
         pointsWin: whole(v.pointsWin), pointsTie: whole(v.pointsTie), pointsNr: whole(v.pointsNr),
       }, chosen));
     } catch (x) {
@@ -85,6 +88,16 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
     <div ref={box}><form className="card" onSubmit={submit} noValidate aria-label={t ? 'Edit tournament' : 'New tournament'}>
       {input('name', 'Tournament name')}
       <div>
+        <label htmlFor="t-format">Format</label>
+        <select id="t-format" value={format} onChange={(e) => {
+          setErr('');
+          setFormat(e.target.value as TournamentFormat);
+          setV((p) => ({ ...p, pointsWin: '2', pointsTie: '1', pointsNr: '1' })); // a knockout has no points, so a wrong value must not stay hidden
+        }}>
+          {Object.entries(FORMATS).map(([f, label]) => <option key={f} value={f}>{label}</option>)}
+        </select>
+      </div>
+      <div>
         <label htmlFor="t-ball">Ball type</label>
         <select id="t-ball" value={ballType} onChange={(e) => setBallType(e.target.value as BallType)}>
           {BALL_TYPES.map((b) => <option key={b} value={b}>{BALL_LABELS[b]}</option>)}
@@ -93,7 +106,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
       {input('startsOn', 'Start date', { type: 'date' })}
       {input('endsOn', 'End date (optional)', { type: 'date' })}
       {input('overs', 'Overs per innings', { inputMode: 'numeric' })}
-      {POINTS.map(([key, label]) => input(key, label, { inputMode: 'numeric' }))}
+      {format === 'league' && POINTS.map(([key, label]) => input(key, label, { inputMode: 'numeric' }))}
       <div className="full" role="group" aria-labelledby="t-teams">
         <h3 id="t-teams" tabIndex={-1}>Teams · {chosen.length} chosen</h3>
         {teams?.length === 0 && <p className="hint">No teams yet. Add a new team.</p>}
@@ -107,7 +120,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
         </div>
         <button type="button" className="btn" onClick={() => setAdding(true)}>New team</button>
       </div>
-      <p className="note full">Format: league. Every team plays the other teams, and a table shows the points.</p>
+      <p className="note full">{format === 'league' ? 'League: every team plays the other teams, and a table shows the points.' : 'Knockout: the winner of a match goes to the next round, the other team is out.'}</p>
       <p className="err full" role="alert">{err}</p>
       <div className="row full">
         <button type="submit" className="btn pri" disabled={busy}>{t ? 'Save tournament' : 'Create tournament'}</button>

@@ -79,12 +79,13 @@ export async function newPlayer(page: Page, team: string, name: string) {
 export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 /** A one-over tournament with new teams. The page of the tournament is open after it. */
-export async function newCup(page: Page, teams: string[]) {
+export async function newCup(page: Page, teams: string[], format = 'League') {
   await page.goto('/tournaments');
   await press(page, 'New tournament');
   await page.getByLabel('Tournament name').fill('Club Cup');
   await page.getByLabel('Start date').fill('2027-01-10');
   await page.getByLabel('Ball type').selectOption('leather');
+  await page.getByLabel('Format').selectOption({ label: format });
   await page.getByLabel('Overs').fill('1');
   for (const t of teams) {
     await press(page, 'New team');
@@ -113,13 +114,20 @@ export async function startFixture(page: Page, teams: [string, string]) {
   await press(page, 'Start match');
 }
 
-/** Scores a one-over match: 6 in 6 balls, then 7 in 2 balls. The team that bats second wins. */
-export async function scoreMatch(page: Page) {
+/** Scores a one-over match: 6 in 6 balls, then 7 in 2 balls. The team that bats second wins. With `tie`: 6 in 6 balls. */
+export async function scoreMatch(page: Page, tie = false) {
   for (let i = 1; i <= 6; i++) {
     await page.getByRole('button', { name: '1 runs' }).click();
     await expect.poll(() => savedBalls(page)).toBe(i);
   }
   await readyToScore(page);
+  if (tie) {
+    for (let i = 7; i <= 12; i++) {
+      await page.getByRole('button', { name: '1 runs' }).click();
+      await expect.poll(() => savedBalls(page)).toBe(i);
+    }
+    return;
+  }
   await page.getByRole('button', { name: '6 runs' }).click();
   await page.getByRole('button', { name: '1 runs' }).click();
   await expect.poll(() => savedBalls(page)).toBe(8);
