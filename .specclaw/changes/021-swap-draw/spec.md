@@ -22,7 +22,7 @@ NFR-1 (offline), NFR-4 (fail loud) and NFR-6 (accessibility) of 001 apply.
 
 - [ ] **AC-122** After a swap the two teams have each other's place in the bracket, also when one of them has a bye. All other teams stay (unit + e2e).
 - [ ] **AC-123** A swap keeps the date and ground of every match. The players and toss are cleared only in the matches whose teams changed (unit).
-- [ ] **AC-124** A swap is refused with a message, and nothing is stored, when a match has started or has a result, when the two teams already play each other, or when a team is not in the draw (unit). The page shows the button only for 3 or more teams and while no match has started or has a result (e2e).
+- [ ] **AC-124** A swap is refused with a message, and nothing is stored, when a match has started or has a result, when the two teams already play each other, when a team is not in the draw, or when the draw has changed since the form was opened (unit + e2e). The page shows the button only for 3 or more teams and while no match has started or has a result (e2e).
 
 **In every change**
 - [ ] **AC-40** The swap works with the network off (Playwright offline test).
@@ -37,4 +37,5 @@ NFR-1 (offline), NFR-4 (fail loud) and NFR-6 (accessibility) of 001 apply.
 ## Edge Cases
 - 2 teams: they already play each other, so there is no button.
 - A walk-over that was taken back: the next match may still hold its old teams. The swap uses the places in the bracket, not the teams of that match.
+- The form is open in two tabs: the second swap is refused, because it would take the first one back.
 - The setup of a match is open in another tab during the swap: saving it is refused, because the draw sets the teams (SR-32).

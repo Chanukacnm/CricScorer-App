@@ -70,6 +70,7 @@ describe('the draw (AC-117)', () => {
 });
 
 describe('two teams change places (AC-122, AC-123, AC-124, SR-33)', () => {
+  const swap = async (cup: string, one: string, two: string) => swapTeams(cup, (await loadTournament(cup))!.draw, one, two);
   it('also when one has a bye; dates stay, and players and toss only where the teams stay', async () => {
     // Ants, Bees and Cats have a bye: Dogs v Eels in round 1, Bees v Cats in round 2.
     const k = await knockout(['Ants', 'Bees', 'Cats', 'Dogs', 'Eels']), [ants, bees, cats, dogs, eels] = k.teams;
@@ -80,13 +81,13 @@ describe('two teams change places (AC-122, AC-123, AC-124, SR-33)', () => {
       return { id: m.id, setup };
     };
     const first = await set(dogs, eels, 'Main Park'), second = await set(bees, cats, 'Lake Side');
-    await swapTeams(k.cup, eels, ants);
+    await swap(k.cup, eels, ants);
     expect((await loadTournament(k.cup))!.draw).toEqual([eels, bees, cats, dogs, ants]);
     expect(await pairs(k)).toEqual([[1, 1, 3, 0], [2, 1, 1, 2]]);
     const cleared = { startsAt: '2027-01-20T10:00:00.000Z', status: 'scheduled', xiA: [], xiB: [], captainA: null, captainB: null, keeperA: null, keeperB: null, tossWinner: null, tossDecision: null };
     expect(await get('matches', first.id)).toMatchObject({ ...cleared, ground: 'Main Park' });
     expect(await get('matches', second.id)).toMatchObject(second.setup);
-    await swapTeams(k.cup, bees, dogs); // both have a match
+    await swap(k.cup, bees, dogs); // both have a match
     expect(await pairs(k)).toEqual([[1, 1, 1, 0], [2, 1, 3, 2]]);
     expect(await get('matches', second.id)).toMatchObject({ ...cleared, ground: 'Lake Side' });
     await start(k, bees, ants);
@@ -96,7 +97,7 @@ describe('two teams change places (AC-122, AC-123, AC-124, SR-33)', () => {
     const k = await knockout(['Ants', 'Bees', 'Cats']), [ants, bees, cats] = k.teams, { id } = await matchOf(k.cup, bees, cats);
     await chooseWinner(id, cats);
     await chooseWinner(id, null);
-    await swapTeams(k.cup, ants, cats); // they are together in the waiting final
+    await swap(k.cup, ants, cats); // they are together in the waiting final
     expect((await loadTournament(k.cup))!.draw).toEqual([cats, bees, ants]);
     await chooseWinner(id, bees);
     expect(await pairs(k)).toEqual([[1, 1, 1, 0], [2, 0, 2, 1]]);
@@ -104,28 +105,32 @@ describe('two teams change places (AC-122, AC-123, AC-124, SR-33)', () => {
 
   it('is refused, and all or nothing is stored', async () => {
     const k = await knockout(), [ants, bees, cats, dogs] = k.teams;
-    for (const [x, y] of [[ants, ants], [ants, crypto.randomUUID()], [crypto.randomUUID(), ants]]) await refused(() => swapTeams(k.cup, x, y), 'Choose two different teams');
-    for (const [x, y] of [[ants, dogs], [cats, bees]]) await refused(() => swapTeams(k.cup, x, y), 'play each other already');
+    for (const [x, y] of [[ants, ants], [ants, crypto.randomUUID()], [crypto.randomUUID(), ants]]) await refused(() => swap(k.cup, x, y), 'Choose two different teams');
+    for (const [x, y] of [[ants, dogs], [cats, bees]]) await refused(() => swap(k.cup, x, y), 'play each other already');
     const fail = () => { throw new Error('disk full'); };
     getDb().matches.hook('updating', fail);
-    await refused(() => swapTeams(k.cup, ants, bees), 'disk full');
+    await refused(() => swap(k.cup, ants, bees), 'disk full');
     getDb().matches.hook('updating').unsubscribe(fail);
     const { id } = await matchOf(k.cup, ants, dogs);
     await chooseWinner(id, ants);
-    await refused(() => swapTeams(k.cup, bees, dogs), 'A match has started or has a result');
+    await refused(() => swap(k.cup, bees, dogs), 'A match has started or has a result');
     await chooseWinner(id, null);
     await start(k, bees, cats);
-    await refused(() => swapTeams(k.cup, ants, bees), 'A match has started or has a result');
+    await refused(() => swap(k.cup, ants, bees), 'A match has started or has a result');
 
     const other = await knockout(['Eels', 'Foxes', 'Goats', 'Hawks']);
     await removeFixtures(other.cup);
-    await refused(() => swapTeams(other.cup, other.teams[0], other.teams[1]), 'Choose two different teams');
+    await refused(() => swap(other.cup, other.teams[0], other.teams[1]), 'The draw has changed');
+    const [eels, foxes, goats, hawks] = other.teams;
     await makeDraw(other.cup, other.teams);
+    await swapTeams(other.cup, other.teams, eels, foxes);
+    // The same swap from an old page would take the first one back.
+    await refused(() => swapTeams(other.cup, [eels, foxes, goats, hawks], eels, foxes), 'The draw has changed');
     await archive('tournaments', other.cup);
-    await refused(() => swapTeams(other.cup, other.teams[0], other.teams[1]), RecordNotFoundError);
+    await refused(() => swapTeams(other.cup, other.teams, eels, foxes), RecordNotFoundError);
     const l = await newCup('league', ['Jays', 'Kites', 'Larks']);
     await makeFixtures(l.cup, false);
-    await refused(() => swapTeams(l.cup, l.teams[0], l.teams[1]), 'Choose two different teams');
+    await refused(() => swap(l.cup, l.teams[0], l.teams[1]), 'The draw has changed');
   });
 });
 

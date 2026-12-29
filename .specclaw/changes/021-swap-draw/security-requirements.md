@@ -10,7 +10,7 @@
 
 ## Requirements
 
-- **SR-33** `swapTeams` reads the tournament, the draw and the matches inside its own transaction. It refuses when the tournament is archived, when there is no draw, when a match has started or has a result, when a team is not in the draw, and when both teams are the same or already play each other. A refused or failed swap writes nothing (unit test for each). (Integrity)
+- **SR-33** `swapTeams` reads the tournament, the draw and the matches inside its own transaction. It refuses when the tournament is archived, when it is not a knockout, when there is no draw, when the draw is not the one that the user saw, when a match has started or has a result, when a team is not in the draw, and when both teams are the same or already play each other. A refused or failed swap writes nothing (unit test for each). (Integrity)
 
 **For 005:** the server must check the same rules when it gets changed seeds.
 

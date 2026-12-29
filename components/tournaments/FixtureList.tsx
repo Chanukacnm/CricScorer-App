@@ -39,6 +39,7 @@ export default function FixtureList({ tournament: { id: tournamentId, format }, 
     setErr('');
     try {
       await work();
+      setAsking(null); // a walk-over hides an open question: it must not come back later
       done();
     } catch (e) {
       console.error('CricScorer: could not change the fixtures', tournamentId, e);
@@ -85,7 +86,7 @@ export default function FixtureList({ tournament: { id: tournamentId, format }, 
         );
       })}
       {matches.length > 0 && matches.every((m) => m.status === 'scheduled') && (asking === 'swap' ? (
-        <SwapTeams tournamentId={tournamentId} teams={teams} busy={busy} run={run} onCancel={close} />
+        <SwapTeams tournamentId={tournamentId} draw={draw} teams={teams} busy={busy} run={run} onCancel={close} />
       ) : asking === 'remove' ? (
         <div className="row mt" role="group" aria-label="Confirm remove">
           <span>Remove all fixtures? Their dates, grounds and players are lost.</span>

@@ -112,10 +112,30 @@ test('two teams change places in the draw (AC-122, AC-124, AC-58)', async ({ pag
   await page.reload();
   await expect(bye).toHaveText(two);
 
+  // The form is open in two tabs: the second swap would take the first one back, so it is refused.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  for (const p of [page, other]) {
+    await press(p, 'Swap two teams');
+    await p.getByLabel('First team').selectOption({ label: one });
+    await p.getByLabel('Second team').selectOption({ label: two });
+  }
+  await press(other, 'Swap teams');
+  await expect(bye).toHaveText(one); // this tab shows the new draw
+  await press(page, 'Swap teams');
+  await expect(page.getByRole('alert').filter({ hasText: 'The draw has changed.' })).toBeVisible();
+  await expect(bye).toHaveText(one);
+  await other.close();
+
+  // A walk-over closes an open form, and it stays closed after "Undo walk-over".
+  await press(page, 'Swap two teams');
   await press(page, 'Walk-over in match 1');
-  await place(page, 1).getByRole('button', { name: one, exact: true }).click();
+  await place(page, 1).getByRole('button', { name: two, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo walk-over' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Swap two teams' })).toHaveCount(0);
+  await press(page, 'Undo walk-over');
+  await expect(page.getByRole('button', { name: 'Swap two teams' })).toBeVisible();
+  await expect(form).toHaveCount(0);
 });
 
 test('winners move on to the final, a tie asks, and Undo is refused after the next start (AC-28, AC-118, AC-119, AC-121)', async ({ page }) => {
