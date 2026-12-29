@@ -1,0 +1,11 @@
+{
+  "change": "021-swap-draw",
+  "phase": "build",
+  "branch": "specclaw/021-swap-draw",
+  "size": "small",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-29T00:00:00Z"},
+    "spec": {"status":"done","at":"2026-12-29T00:00:00Z"},
+    "tasks": {"status":"done","at":"2026-12-29T00:00:00Z"}
+  }
+}
