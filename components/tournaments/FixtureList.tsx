@@ -6,6 +6,7 @@ import { makeDraw } from '@/lib/db/knockout';
 import { makeFixtures, removeFixtures, TournamentRuleError } from '@/lib/db/tournaments';
 import type { Match, Team, Tournament } from '@/lib/domain/types';
 import Bracket from './Bracket';
+import SwapTeams from './SwapTeams';
 
 /** The ids in a random order. */
 const shuffled = (ids: string[]) => {
@@ -14,7 +15,7 @@ const shuffled = (ids: string[]) => {
 };
 
 export default function FixtureList({ tournament: { id: tournamentId, format }, teams, draw, matches }: { tournament: Tournament; teams: Team[]; draw: string[]; matches: Match[] }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'swap' | 'remove' | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const title = useRef<HTMLHeadingElement>(null), working = useRef(false);
@@ -27,7 +28,7 @@ export default function FixtureList({ tournament: { id: tournamentId, format }, 
 
   /** The pressed button goes away, so the focus goes to the title. */
   function close() {
-    setAsking(false);
+    setAsking(null);
     title.current?.focus();
   }
 
@@ -83,13 +84,20 @@ export default function FixtureList({ tournament: { id: tournamentId, format }, 
           </div>
         );
       })}
-      {matches.length > 0 && matches.every((m) => m.status === 'scheduled') && (asking ? (
+      {matches.length > 0 && matches.every((m) => m.status === 'scheduled') && (asking === 'swap' ? (
+        <SwapTeams tournamentId={tournamentId} teams={teams} busy={busy} run={run} onCancel={close} />
+      ) : asking === 'remove' ? (
         <div className="row mt" role="group" aria-label="Confirm remove">
           <span>Remove all fixtures? Their dates, grounds and players are lost.</span>
           <button type="button" className="btn red" disabled={busy} onClick={() => run(() => removeFixtures(tournamentId))}>Yes, remove</button>
           <button type="button" className="btn" autoFocus onClick={close}>Keep fixtures</button>
         </div>
-      ) : <button type="button" className="btn mt" onClick={() => setAsking(true)}>Remove all fixtures</button>)}
+      ) : (
+        <div className="row mt">
+          {knockout && teams.length > 2 && <button type="button" className="btn" onClick={() => setAsking('swap')}>Swap two teams</button>}
+          <button type="button" className="btn" onClick={() => setAsking('remove')}>Remove all fixtures</button>
+        </div>
+      ))}
     </section>
   );
 }

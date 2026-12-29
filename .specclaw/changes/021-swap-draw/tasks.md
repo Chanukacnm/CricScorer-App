@@ -12,12 +12,12 @@ One PR of about 60 changed lines (cap 400). Starts after: 018.
 
 ### Wave 1
 
-- [ ] `T61` — Swap the seeds of two teams and correct the matches (AC-122, AC-123, AC-124, SR-33)
+- [x] `T61` — Swap the seeds of two teams and correct the matches (AC-122, AC-123, AC-124, SR-33)
   - Files: lib/db/knockout.ts, lib/db/knockout.test.ts
   - Estimate: small
   - Kind: backend
 
-- [ ] `T62` — Swap form on the tournament page (AC-40, AC-58, AC-122, AC-124)
+- [x] `T62` — Swap form on the tournament page (AC-40, AC-58, AC-122, AC-124)
   - Files: components/tournaments/SwapTeams.tsx, components/tournaments/FixtureList.tsx, e2e/knockout.spec.ts, e2e/offline.spec.ts
   - Estimate: small
   - Kind: frontend

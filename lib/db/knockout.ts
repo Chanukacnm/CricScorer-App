@@ -61,6 +61,24 @@ export async function makeDraw(id: string, teamIds: string[]): Promise<void> {
   });
 }
 
+/** Two teams of the draw change places, until the first match starts. Dates and grounds stay with the matches. */
+export async function swapTeams(id: string, one: string, two: string): Promise<void> {
+  await getDb().transaction('rw', tables(), async () => {
+    const found = await loadTournament(id);
+    if (!found) throw new RecordNotFoundError('tournaments', id);
+    const { draw, matches } = found;
+    if (!matches.length || one === two || !draw.includes(one) || !draw.includes(two)) throw new TournamentRuleError('Choose two different teams of the draw.');
+    if (matches.some((m) => m.status !== 'scheduled')) throw new TournamentRuleError('A match has started or has a result, so the draw cannot change.');
+    // By the bracket, because a match that waits after Undo can hold old teams.
+    if (bracket(draw, matches).flat().some((p) => sameTeams(p, one, two) || sameTeams(p, two, one))) throw new TournamentRuleError('These two teams play each other already.');
+    for (const l of await activeLinks(id)) {
+      const other = l.teamId === one ? two : l.teamId === two ? one : null;
+      if (other !== null) await update('tournamentTeams', l.id, { seed: draw.indexOf(other) + 1 });
+    }
+    await fillBracket(id);
+  });
+}
+
 /** The scorer sends a team through: by walk-over before the start, or after a tie. Null takes that back. */
 export async function chooseWinner(matchId: string, teamId: string | null): Promise<void> {
   await getDb().transaction('rw', tables(), async () => {

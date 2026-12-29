@@ -89,11 +89,21 @@ test('with the network off every page opens and a match is created, scored and k
   await page.getByLabel('Start date').fill('2027-01-10');
   await page.getByLabel('Format').selectOption({ label: 'Knockout' });
   for (const t of ['Hill Hawks', 'Valley Voles']) await page.getByRole('button', { name: t }).click();
+  await page.getByRole('button', { name: 'New team' }).click();
+  await page.getByLabel('Team name').fill('Lake Larks');
+  await page.getByRole('button', { name: 'Create team' }).click();
   await page.getByRole('button', { name: 'Create tournament' }).click();
   await page.getByRole('button', { name: 'Make the draw' }).click();
-  await expect(page.getByRole('group', { name: 'Final' })).toBeVisible(); // saved: a reload before this would stop the save
+  await expect(page.getByRole('group', { name: 'Final', exact: true })).toBeVisible(); // saved: a reload before this would stop the save
+  // Two teams change places: the one with the bye and one of the first match.
+  const bye = page.locator('.place > b'), rested = await bye.innerText(), other = rested === 'Hill Hawks' ? 'Lake Larks' : 'Hill Hawks';
+  await page.getByRole('button', { name: 'Swap two teams' }).click();
+  await page.getByLabel('First team').selectOption({ label: rested });
+  await page.getByLabel('Second team').selectOption({ label: other });
+  await page.getByRole('button', { name: 'Swap teams', exact: true }).click();
+  await expect(bye).toHaveText(other);
   await page.reload();
-  await expect(page.getByRole('group', { name: 'Final' })).toContainText('Hill Hawks');
+  await expect(page.getByRole('group', { name: 'Final', exact: true })).toContainText(other);
   await page.goto('/players');
   await page.getByRole('link', { name: /Harry Hawk/ }).click();
   await expect(page).toHaveURL(/\/player\?id=/);
