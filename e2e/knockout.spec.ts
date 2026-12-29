@@ -76,6 +76,68 @@ test('a knockout with a bye: draw, remove, draw again, walk-over and back (AC-28
   await expect(round(page, 'Final')).toContainText(first);
 });
 
+test('two teams change places in the draw (AC-122, AC-124, AC-58)', async ({ page }) => {
+  await drawn(page, [LONG, 'Blue Bears', ODD]);
+  const bye = round(page, 'Semi-finals').locator('.place > b'), rested = await bye.innerText(), [one, two] = await sides(page, 1);
+  const form = page.getByRole('form', { name: 'Swap two teams' });
+  const [first, second] = [form.getByLabel('First team'), form.getByLabel('Second team')];
+  await press(page, 'Swap two teams');
+  await expect(first).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Remove all fixtures' })).toHaveCount(0);
+  await press(page, 'Cancel');
+  await expect(title(page)).toBeFocused();
+
+  // The two teams of a match are refused, with a message.
+  await press(page, 'Swap two teams');
+  await first.selectOption({ label: one });
+  await expect(second.getByRole('option', { name: one })).toHaveCount(0);
+  await press(page, 'Swap teams'); // no second team yet: the form stays
+  await expect(second).toBeFocused();
+  await second.selectOption({ label: two });
+  expect(await cutOff(page)).toEqual([]);
+  await press(page, 'Swap teams');
+  await expect(page.getByRole('alert').filter({ hasText: 'These two teams play each other already.' })).toBeVisible();
+  expect(await sides(page, 1)).toEqual([one, two]);
+
+  await press(page, 'Swap two teams');
+  await first.selectOption({ label: rested });
+  await second.selectOption({ label: two });
+  await press(page, 'Swap teams');
+  await expect(bye).toHaveText(two);
+  await expect(title(page)).toBeFocused();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText('These two teams play each other already.')).toHaveCount(0);
+  expect(await sides(page, 1)).toEqual([one, rested]);
+  await expect(page.locator('main img')).toHaveCount(0);
+  await page.reload();
+  await expect(bye).toHaveText(two);
+
+  // The form is open in two tabs: the second swap would take the first one back, so it is refused.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  for (const p of [page, other]) {
+    await press(p, 'Swap two teams');
+    await p.getByLabel('First team').selectOption({ label: one });
+    await p.getByLabel('Second team').selectOption({ label: two });
+  }
+  await press(other, 'Swap teams');
+  await expect(bye).toHaveText(one); // this tab shows the new draw
+  await press(page, 'Swap teams');
+  await expect(page.getByRole('alert').filter({ hasText: 'The draw has changed.' })).toBeVisible();
+  await expect(bye).toHaveText(one);
+  await other.close();
+
+  // A walk-over closes an open form, and it stays closed after "Undo walk-over".
+  await press(page, 'Swap two teams');
+  await press(page, 'Walk-over in match 1');
+  await place(page, 1).getByRole('button', { name: two, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Undo walk-over' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Swap two teams' })).toHaveCount(0);
+  await press(page, 'Undo walk-over');
+  await expect(page.getByRole('button', { name: 'Swap two teams' })).toBeVisible();
+  await expect(form).toHaveCount(0);
+});
+
 test('winners move on to the final, a tie asks, and Undo is refused after the next start (AC-28, AC-118, AC-119, AC-121)', async ({ page }) => {
   test.setTimeout(120_000);
   const cup = await drawn(page, ['Red Lions', 'Blue Bears', 'Green Goats']);
@@ -143,6 +205,8 @@ test('winners move on to the final, a tie asks, and Undo is refused after the ne
 
 test('a match won by walk-over has no scorecard, and a broken bracket shows an error', async ({ page }) => {
   const cup = await drawn(page, [LONG, 'Blue Bears']);
+  await expect(page.getByRole('button', { name: 'Remove all fixtures' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Swap two teams' })).toHaveCount(0); // 2 teams: nothing to swap
   const address = await place(page, 1).getByRole('link').getAttribute('href');
   expect(await cutOff(page)).toEqual([]);
   await press(page, 'Walk-over in match 1');
