@@ -13,4 +13,7 @@
 - **For 021:** swap the seeds of two teams and call `fillBracket`.
 - **For 010:** a no result in a knockout needs a way to choose who goes through.
 - **For 019:** a match has the stage `knockout`; the points table must leave it out.
+- **One read:** `loadTournament` gives the teams, the draw and the matches from one transaction, so the bracket never sees a new match with an old draw.
+- **Balls:** `saveAction` refuses a match that has not started, and a walk-over.
+- **Accepted for now:** the setup of a match that waits after an Undo shows the old teams and is refused only at the start; changing the format of a league to knockout and back sets the points to 2, 1, 1 (the fields show it); with a walk-over, "Remove all fixtures" is hidden until it is taken back.
 - **New dependencies:** none.

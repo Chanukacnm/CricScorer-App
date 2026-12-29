@@ -29,7 +29,7 @@ function PlaceCard({ p, name, busy, run }: Work & { p: Place; name: (id: string)
         return <div key={i} className={won ? 'won' : undefined}>{side(e)}{won && ' ✓'}</div>;
       })}
       {m && <span className="note">{whenWhere(m)} · {resultText(m)}</span>}
-      {m && (asking || (tie && p.winner === null) ? (
+      {m && ((asking && m.status === 'scheduled') || (tie && p.winner === null) ? (
         <div className="row" role="group" aria-label={`Who goes through from match ${p.no}?`}>
           <span>{tie ? 'The match is tied. Who goes through?' : 'One team does not play. Who goes through?'}</span>
           {[m.teamA, m.teamB].map((id) => <button key={id} type="button" className="btn pri" disabled={busy} onClick={() => choose(id)}>{name(id)}</button>)}

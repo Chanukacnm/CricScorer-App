@@ -127,7 +127,7 @@ export async function saveAction(matchId: string, version: number, change: Chang
   return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.tournaments, db.tournamentTeams, db.outbox, db.meta], async () => {
     const match = await get('matches', matchId);
     if (!match || match.deletedAt !== null) throw new RecordNotFoundError('matches', matchId);
-    if (match.result?.kind === 'walk_over') throw new MatchRuleError('This match was decided by a walk-over.');
+    if (match.status === 'scheduled' || match.result?.kind === 'walk_over') throw new MatchRuleError('This match has not started, or was decided by a walk-over.');
     const before = await readEvents(matchId);
     if (versionOf(before) !== version) throw new StaleMatchError();
 

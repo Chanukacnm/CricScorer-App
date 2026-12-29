@@ -136,10 +136,12 @@ describe('Undo of a result (AC-119)', () => {
     const final = await play(k, ants, cats);
     await undo(final);
     await act(final, run(1));
-    await undo(final);
-    await archive('tournaments', k.cup);
-    await act(final, run(1));
-    expect(await get('matches', final)).toMatchObject({ status: 'completed', result: { winner: cats } });
+    const other = await knockout(['Eels', 'Foxes', 'Goats']), [, foxes, goats] = other.teams, semi = await play(other, foxes, goats, 6);
+    await undo(semi);
+    await archive('tournaments', other.cup);
+    await act(semi, run(1));
+    expect(await get('matches', semi)).toMatchObject({ status: 'completed', result: { kind: 'win', winner: goats } });
+    expect(await list(other.cup)).toHaveLength(1); // nobody moves on
   });
 });
 
@@ -155,6 +157,11 @@ describe('SR-32: only the bracket decides the teams', () => {
     const other = await start(k, bees, cats); // with players, so only the walk-over stops the balls
     await update('matches', other, { status: 'completed', result: { kind: 'walk_over', winner: bees, reason: 'Late' } });
     await refused(() => saveAction(other, 0, { add: [] }), 'decided by a walk-over');
+  });
+
+  it('a match that has not started takes no balls', async () => {
+    const k = await knockout(['Ants', 'Bees']);
+    await refused(async () => saveAction((await list(k.cup))[0].id, 0, { add: [] }), 'has not started');
   });
 
   it('a league match has no walk-over yet', async () => {

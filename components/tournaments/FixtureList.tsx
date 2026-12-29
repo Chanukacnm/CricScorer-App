@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 import MatchCard, { whenWhere } from '@/components/matches/MatchCard';
-import { useMatches } from '@/lib/db/hooks';
 import { makeDraw } from '@/lib/db/knockout';
 import { makeFixtures, removeFixtures, TournamentRuleError } from '@/lib/db/tournaments';
 import type { Match, Team, Tournament } from '@/lib/domain/types';
@@ -14,13 +13,11 @@ const shuffled = (ids: string[]) => {
   return ids.map((id, i) => ({ id, key: keys[i] })).sort((a, b) => a.key - b.key).map((x) => x.id);
 };
 
-export default function FixtureList({ tournament: { id: tournamentId, format }, teams, draw }: { tournament: Tournament; teams: Team[]; draw: string[] }) {
-  const matches = useMatches({ tournamentId });
+export default function FixtureList({ tournament: { id: tournamentId, format }, teams, draw, matches }: { tournament: Tournament; teams: Team[]; draw: string[]; matches: Match[] }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const title = useRef<HTMLHeadingElement>(null), working = useRef(false);
-  if (!matches) return <p className="note">Loading fixtures…</p>;
 
   const names = new Map(teams.map((t) => [t.id, t.name]));
   // By date, matches without a date last ('9' sorts after every year), then by the first team.

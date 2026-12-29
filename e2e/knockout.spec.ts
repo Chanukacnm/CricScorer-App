@@ -30,6 +30,9 @@ async function playMatch(page: Page, cup: string, no: number, tie = false) {
   return { teams, match: page.url() };
 }
 
+/** Parts whose text is wider than their place: it would be cut off. */
+const cutOff = (page: Page) => page.locator('main *').evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().right > innerWidth || (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && e.tagName !== 'SELECT')).map((e) => `${e.tagName}.${e.className}`));
+
 test('a knockout with a bye: draw, remove, draw again, walk-over and back (AC-28, AC-116, AC-117, AC-121, AC-58)', async ({ page }) => {
   await newCup(page, [LONG, 'Blue Bears', ODD], 'Knockout');
   await expect(page.getByText('· Knockout ·')).toBeVisible();
@@ -40,14 +43,16 @@ test('a knockout with a bye: draw, remove, draw again, walk-over and back (AC-28
   await expect(page.getByLabel('Points for a win')).toHaveValue('2');
   await press(page, 'Cancel');
 
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await press(page, 'Make the draw');
   await expect(title(page)).toBeFocused();
   await expect(round(page, 'Semi-finals').getByText('No match in this round')).toHaveCount(1);
   await expect(round(page, 'Final')).toContainText('Winner of match 1');
   const shown = [...await sides(page, 1), await round(page, 'Semi-finals').locator('.place > b').innerText()];
   expect(shown.sort()).toEqual([LONG, 'Blue Bears', ODD].sort());
+  expect(errors).toEqual([]); // the bracket is never shown as broken for a moment
   await expect(page.locator('main img')).toHaveCount(0);
-  expect(await page.locator('html').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
   await press(page, 'Remove all fixtures');
   await press(page, 'Yes, remove');
   await press(page, 'Make the draw');
@@ -69,7 +74,6 @@ test('a knockout with a bye: draw, remove, draw again, walk-over and back (AC-28
   await walkOver.click();
   await place(page, 1).getByRole('button', { name: first, exact: true }).click();
   await expect(round(page, 'Final')).toContainText(first);
-  expect(await page.locator('html').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
 
 test('winners move on to the final, a tie asks, and Undo is refused after the next start (AC-28, AC-118, AC-119, AC-121)', async ({ page }) => {
@@ -138,13 +142,17 @@ test('winners move on to the final, a tie asks, and Undo is refused after the ne
 });
 
 test('a match won by walk-over has no scorecard, and a broken bracket shows an error', async ({ page }) => {
-  const cup = await drawn(page, ['Red Lions', 'Blue Bears']);
+  const cup = await drawn(page, [LONG, 'Blue Bears']);
   const address = await place(page, 1).getByRole('link').getAttribute('href');
+  expect(await cutOff(page)).toEqual([]);
   await press(page, 'Walk-over in match 1');
-  await place(page, 1).getByRole('button', { name: 'Red Lions' }).click();
-  await expect(page.getByText('Winner of the tournament:')).toHaveText('Winner of the tournament: Red Lions');
+  expect(await cutOff(page)).toEqual([]);
+  await place(page, 1).getByRole('button', { name: LONG }).click();
+  await expect(page.getByText('Winner of the tournament:')).toHaveText(`Winner of the tournament: ${LONG}`);
+  expect(await cutOff(page)).toEqual([]);
   await page.goto(address!);
-  await expect(page.getByRole('heading', { name: 'Red Lions won by walk-over' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${LONG} won by walk-over` })).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
   await page.getByRole('link', { name: 'Back to the tournament' }).click();
   await expect(page).toHaveURL(cup);
   await page.evaluate(() => new Promise<void>((resolve, reject) => {

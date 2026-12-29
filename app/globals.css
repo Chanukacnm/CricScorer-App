@@ -148,6 +148,6 @@ a.btn.pri{color:#fff}
 .mcard .note{grid-column:1}
 .mcard .btn{grid-column:2;grid-row:1/3}
 .place{grid-template-columns:minmax(0,1fr);border:1px solid var(--ln);overflow-wrap:anywhere}
-.place h5{margin:0;font-size:14px;color:var(--mut)}.place .won{font-weight:700}
+.place h5{margin:0;font-size:14px;color:var(--mut)}.place .won{font-weight:700}h2,.hint{overflow-wrap:anywhere}
 .bracket{display:grid;gap:18px}.cuplink{margin-block:12px}
 @media(min-width:900px){.bracket{grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);overflow-x:auto}.bracket>div{display:flex;flex-direction:column}.bracket .mlist{flex:1;align-content:space-around}}

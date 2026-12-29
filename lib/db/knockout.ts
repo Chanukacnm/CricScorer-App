@@ -13,7 +13,7 @@ const tables = () => {
 /** Null when the tournament was archived. */
 async function read(id: string) {
   const found = await loadTournament(id);
-  return found && { ...found, places: bracket(found.draw, await listMatches({ tournamentId: id })).flat() };
+  return found && { ...found, places: bracket(found.draw, found.matches).flat() };
 }
 
 /**

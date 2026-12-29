@@ -19,7 +19,7 @@ function TournamentPage() {
 
   if (data === undefined) return <p className="note">Loading tournament…</p>;
   if (data === null) return <p className="note">This tournament was not found. <Link href="/tournaments">Back to tournaments</Link></p>;
-  const { tournament: t, teams, draw } = data;
+  const { tournament: t, teams } = data;
 
   async function doArchive() {
     try {
@@ -39,7 +39,7 @@ function TournamentPage() {
         <>
           <p>{dates(t)} · {FORMATS[t.format]} · {count(t.overs, 'over')} · {BALL_LABELS[t.ballType]}</p>
           {t.format === 'league' && <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>}
-          {t.format === 'league' ? <PointsTable tournamentId={t.id} teams={teams} /> : <FixtureList tournament={t} teams={teams} draw={draw} />}
+          {t.format === 'league' ? <PointsTable tournamentId={t.id} teams={teams} /> : <FixtureList {...data} />}
           <section className="card mt" aria-labelledby="teams-h">
             <h3 id="teams-h">Teams ({teams.length})</h3>
             <ul>
@@ -60,7 +60,7 @@ function TournamentPage() {
               <button type="button" className="btn" onClick={() => setMode('view')}>Keep tournament</button>
             </div>
           )}
-          {t.format === 'league' && <FixtureList tournament={t} teams={teams} draw={draw} />}
+          {t.format === 'league' && <FixtureList {...data} />}
         </>
       )}
     </>

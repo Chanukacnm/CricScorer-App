@@ -1,6 +1,6 @@
 // Tournaments together with their teams.
 import { roundRobin } from '../domain/fixtures';
-import type { Team, Tournament } from '../domain/types';
+import type { Match, Team, Tournament } from '../domain/types';
 import { archive, create, get, listActive, listMatches, RecordNotFoundError, update, type NewRow } from './repo';
 import { getDb } from './schema';
 
@@ -49,12 +49,12 @@ export async function saveTournament(id: string | null, details: TournamentDetai
 }
 
 /**
- * A tournament and its teams by name, archived teams too. Null when it does not exist or was archived.
+ * A tournament with its matches and its teams by name, archived teams too. Null when it does not exist or was archived.
  * `draw` is the team ids in the order of the knockout draw, empty before the first draw.
  */
-export async function loadTournament(id: string): Promise<{ tournament: Tournament; teams: Team[]; draw: string[] } | null> {
+export async function loadTournament(id: string): Promise<{ tournament: Tournament; teams: Team[]; draw: string[]; matches: Match[] } | null> {
   const db = getDb();
-  return db.transaction('r', db.teams, db.tournaments, db.tournamentTeams, async () => {
+  return db.transaction('r', db.teams, db.tournaments, db.tournamentTeams, db.matches, async () => {
     const tournament = await get('tournaments', id);
     if (!tournament || tournament.deletedAt !== null) return null;
     const links = await activeLinks(id);
@@ -64,7 +64,7 @@ export async function loadTournament(id: string): Promise<{ tournament: Tourname
       if (!team) throw new RecordNotFoundError('teams', teamId);
       return team;
     });
-    return { tournament, draw, teams: (await Promise.all(teams)).sort((a, b) => a.name.localeCompare(b.name)) };
+    return { tournament, draw, matches: await listMatches({ tournamentId: id }), teams: (await Promise.all(teams)).sort((a, b) => a.name.localeCompare(b.name)) };
   });
 }
 
