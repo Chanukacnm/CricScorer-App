@@ -91,6 +91,7 @@ test('with the network off every page opens and a match is created, scored and k
   for (const t of ['Hill Hawks', 'Valley Voles']) await page.getByRole('button', { name: t }).click();
   await page.getByRole('button', { name: 'Create tournament' }).click();
   await page.getByRole('button', { name: 'Make the draw' }).click();
+  await expect(page.getByRole('group', { name: 'Final' })).toBeVisible(); // saved: a reload before this would stop the save
   await page.reload();
   await expect(page.getByRole('group', { name: 'Final' })).toContainText('Hill Hawks');
   await page.goto('/players');
