@@ -3,6 +3,7 @@
 // the record does not exist.
 
 import { useLiveQuery } from 'dexie-react-hooks';
+import { loadPointsTable } from './pointsTable';
 import {
   get,
   listEvents,
@@ -41,6 +42,8 @@ export const useMatchEvents = (matchId: string | null) =>
 export const useTournaments = () => useLiveQuery(() => listTournaments(), []);
 
 export const useTournament = (id: string | null) => useLiveQuery(() => (id ? loadTournament(id) : null), [id]);
+
+export const usePointsTable = (tournamentId: string) => useLiveQuery(() => loadPointsTable(tournamentId), [tournamentId]);
 
 /** Active teams a player belongs to, sorted by name. */
 export const usePlayerTeams = (playerId: string | null) =>

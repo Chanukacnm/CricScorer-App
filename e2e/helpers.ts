@@ -75,3 +75,59 @@ export async function newPlayer(page: Page, team: string, name: string) {
   await page.getByLabel('Full name').fill(name);
   await page.getByRole('button', { name: 'Create player' }).click();
 }
+
+export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+
+/** A one-over tournament with new teams. The page of the tournament is open after it. */
+export async function newCup(page: Page, teams: string[]) {
+  await page.goto('/tournaments');
+  await press(page, 'New tournament');
+  await page.getByLabel('Tournament name').fill('Club Cup');
+  await page.getByLabel('Start date').fill('2027-01-10');
+  await page.getByLabel('Ball type').selectOption('leather');
+  await page.getByLabel('Overs').fill('1');
+  for (const t of teams) {
+    await press(page, 'New team');
+    await page.getByLabel('Team name').fill(t);
+    await press(page, 'Create team');
+  }
+  await press(page, 'Create tournament');
+  await expect(page.getByRole('heading', { name: 'Fixtures (0)' })).toBeVisible();
+}
+
+/** From the open setup of a fixture: two new players for each team; the first team wins the toss and bats. */
+export async function startFixture(page: Page, teams: [string, string]) {
+  await press(page, 'Next: playing XI');
+  for (const team of teams) {
+    const side = page.getByRole('region', { name: team, exact: true });
+    await side.getByRole('button', { name: 'Add many names' }).click();
+    const names = ['One', 'Two'].map((n) => `${team.slice(0, 10)} ${n}`);
+    await page.getByLabel(/^New players/).fill(names.join('\n'));
+    await page.getByRole('button', { name: 'Add 2 players' }).click();
+    await side.getByLabel('Captain').selectOption({ label: names[0] });
+    await side.getByLabel('Wicket-keeper').selectOption({ label: names[0] });
+  }
+  await press(page, 'Next: toss');
+  await press(page, teams[0]);
+  await press(page, 'Bat');
+  await press(page, 'Start match');
+}
+
+/** Scores a one-over match: 6 in 6 balls, then 7 in 2 balls. The team that bats second wins. */
+export async function scoreMatch(page: Page) {
+  for (let i = 1; i <= 6; i++) {
+    await page.getByRole('button', { name: '1 runs' }).click();
+    await expect.poll(() => savedBalls(page)).toBe(i);
+  }
+  await readyToScore(page);
+  await page.getByRole('button', { name: '6 runs' }).click();
+  await page.getByRole('button', { name: '1 runs' }).click();
+  await expect.poll(() => savedBalls(page)).toBe(8);
+}
+
+/** First visit: wait until the worker controls the page and has saved every page and file. */
+export async function installOffline(page: Page) {
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker?.controller !== null);
+  await expect(page.getByRole('status').filter({ hasText: 'Online · works offline' })).toBeVisible();
+}

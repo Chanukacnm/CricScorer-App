@@ -3,7 +3,8 @@
 import Dexie from 'dexie';
 import { undoEvents } from '../domain/actions';
 import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
-import type { EventDraft, Match, MatchEvent, Player, Team } from '../domain/types';
+import { inningsScores, type InningsScore } from '../domain/standings';
+import type { EventDraft, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
 import { StaleMatchError } from './legacy';
 import { create, get, MatchRuleError, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
 import { getDb } from './schema';
@@ -15,7 +16,7 @@ export interface StoredMatch { m: State; events: MatchEvent[]; version: number }
 /** What one action writes: its new events, or an undo from the event with this id. */
 export type Change = { add: MatchEvent[] } | { undo: string };
 
-const readEvents = (matchId: string) =>
+export const readEvents = (matchId: string) =>
   getDb().matchEvents.where('[matchId+seq]').between([matchId, Dexie.minKey], [matchId, Dexie.maxKey]).toArray();
 
 /** Each new event and each undone event adds one, and rows are never removed. So any change gives a new number. */
@@ -37,7 +38,14 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
   return events.map((e) => (gone.has(e.id) ? { ...e, deletedAt: ts, updatedAt: ts, rev: e.rev + 1 } : e));
 }
 
-async function readState(match: Match, events: MatchEvent[]): Promise<State> {
+/** Add 1 when inningsScores() would give other numbers for an old match: then its balls are replayed. */
+export const FIGURES_VERSION = 1;
+/** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
+export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[] }
+export const figuresKey = (matchId: string) => `figures:${matchId}`;
+
+/** The score of a match from its stored events. */
+export async function readState(match: Match, events: MatchEvent[]): Promise<State> {
   const db = getDb();
   const [teams, players] = await Promise.all([
     db.teams.bulkGet([match.teamA, match.teamB]),
@@ -111,7 +119,7 @@ export async function saveSetup(id: string | null, setup: MatchSetup, status: 's
  */
 export async function saveAction(matchId: string, version: number, change: Change): Promise<number> {
   const db = getDb();
-  return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.outbox], async () => {
+  return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.outbox, db.meta], async () => {
     const match = await get('matches', matchId);
     if (!match || match.deletedAt !== null) throw new RecordNotFoundError('matches', matchId);
     const before = await readEvents(matchId);
@@ -132,9 +140,12 @@ export async function saveAction(matchId: string, version: number, change: Chang
       after = [...before, ...rows];
     }
 
-    const { result } = await readState(match, after);
+    const state = await readState(match, after), { result } = state;
     const status = result ? 'completed' : 'live';
-    if (match.status !== status) await update('matches', matchId, { status, result });
+    if (match.status !== status) {
+      const { rev } = await update('matches', matchId, { status, result });
+      if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, innings: inningsScores(state) } satisfies Figures });
+    }
     return versionOf(after);
   });
 }

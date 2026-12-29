@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Page } from '@playwright/test';
-import { newMatch, readyToScore, savedBalls } from './helpers';
+import { installOffline, newMatch, readyToScore, savedBalls } from './helpers';
 
 // AC-40 / NFR-1: after one online visit every page opens, and a full match can be created,
 // scored and viewed with the network off. AC-57: the worker's cache rules.
@@ -15,13 +15,6 @@ const PAGES: [string, (p: Page) => ReturnType<Page['getByRole']>][] = [
   ['/players', (p) => p.getByRole('heading', { name: 'Players' })],
   ['/match?new=1', (p) => p.getByRole('button', { name: 'Next: playing XI' })],
 ];
-
-/** First visit: wait until the worker controls the page and has saved every page and file. */
-async function installOffline(page: Page) {
-  await page.goto('/');
-  await page.waitForFunction(() => navigator.serviceWorker?.controller !== null);
-  await expect(page.getByRole('status').filter({ hasText: 'Online · works offline' })).toBeVisible();
-}
 
 /** Owls make 6 in their one over; Otters pass it in two balls. */
 async function playOfflineMatch(page: Page, known = false) {

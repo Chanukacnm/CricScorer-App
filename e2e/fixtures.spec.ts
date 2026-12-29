@@ -1,26 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readyToScore, savedBalls } from './helpers';
+import { newCup, press, readyToScore, scoreMatch, startFixture } from './helpers';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const round = (page: Page, n: number) => page.getByRole('group', { name: `Round ${n}`, exact: true });
 const cards = (page: Page) => page.getByRole('region', { name: /^Fixtures/ }).getByRole('link');
-
-/** A one-over tournament with new teams. The page of the tournament is open after it. */
-async function newCup(page: Page, teams: string[]) {
-  await page.goto('/tournaments');
-  await press(page, 'New tournament');
-  await page.getByLabel('Tournament name').fill('Club Cup');
-  await page.getByLabel('Start date').fill('2027-01-10');
-  await page.getByLabel('Ball type').selectOption('leather');
-  await page.getByLabel('Overs').fill('1');
-  for (const t of teams) {
-    await press(page, 'New team');
-    await page.getByLabel('Team name').fill(t);
-    await press(page, 'Create team');
-  }
-  await press(page, 'Create tournament');
-  await expect(page.getByRole('heading', { name: 'Fixtures (0)' })).toBeVisible();
-}
 
 test('fixtures are made once or twice, shown by round, kept, and removed after a confirm (AC-107, AC-110, AC-58)', async ({ page }) => {
   const odd = '<img src=x onerror=alert(1)>';
@@ -107,19 +89,7 @@ test('a fixture is started, scored to its result, and blocks changes (AC-109, AC
   await expect(page.getByRole('heading', { name: 'Winter Cup' })).toBeVisible();
 
   await round(page, 1).getByRole('link').click();
-  await press(page, 'Next: playing XI');
-  for (const team of ['Red Lions', 'Blue Bears']) {
-    const side = page.getByRole('region', { name: team, exact: true });
-    await side.getByRole('button', { name: 'Add many names' }).click();
-    await page.getByLabel(/^New players/).fill(`${team} One\n${team} Two`);
-    await page.getByRole('button', { name: 'Add 2 players' }).click();
-    await side.getByLabel('Captain').selectOption({ label: `${team} One` });
-    await side.getByLabel('Wicket-keeper').selectOption({ label: `${team} One` });
-  }
-  await press(page, 'Next: toss');
-  await press(page, 'Red Lions');
-  await press(page, 'Bat');
-  await press(page, 'Start match');
+  await startFixture(page, ['Red Lions', 'Blue Bears']);
   await readyToScore(page);
   const match = page.url();
 
@@ -135,14 +105,7 @@ test('a fixture is started, scored to its result, and blocks changes (AC-109, AC
 
   await page.goto(match);
   await readyToScore(page);
-  for (let i = 1; i <= 6; i++) {
-    await page.getByRole('button', { name: '1 runs' }).click();
-    await expect.poll(() => savedBalls(page)).toBe(i);
-  }
-  await readyToScore(page);
-  await page.getByRole('button', { name: '6 runs' }).click();
-  await page.getByRole('button', { name: '1 runs' }).click();
-  await expect.poll(() => savedBalls(page)).toBe(8);
+  await scoreMatch(page);
   await page.goto(cup);
   await expect(round(page, 1).getByRole('link')).toHaveText([/Blue Bears won by 1 wicket.*View/]);
   await expect(round(page, 2).getByRole('link')).toHaveText([/Not started/]);

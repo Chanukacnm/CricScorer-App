@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BALL_LABELS } from '@/components/match-setup/TeamStep';
 import FixtureList from '@/components/tournaments/FixtureList';
+import PointsTable from '@/components/tournaments/PointsTable';
 import TournamentForm from '@/components/tournaments/TournamentForm';
 import { count, dates } from '@/components/tournaments/TournamentList';
 import { useTournament } from '@/lib/db/hooks';
@@ -38,13 +39,14 @@ function TournamentPage() {
         <>
           <p>{dates(t)} · League · {count(t.overs, 'over')} · {BALL_LABELS[t.ballType]}</p>
           <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>
-          <section className="card" aria-labelledby="teams-h">
+          <PointsTable tournamentId={t.id} teams={teams} />
+          <section className="card mt" aria-labelledby="teams-h">
             <h3 id="teams-h">Teams ({teams.length})</h3>
             <ul>
               {teams.map((x) => <li key={x.id}>{x.deletedAt === null ? <Link href={`/team?id=${encodeURIComponent(x.id)}`}>{x.name}</Link> : `${x.name} (archived)`}</li>)}
             </ul>
           </section>
-          <p className="note">The points table is coming soon. Sign in to invite co-admins: this is coming later.</p>
+          <p className="note">Sign in to invite co-admins: this is coming later.</p>
           {error && <p className="errbar" role="alert">{error}</p>}
           {mode === 'view' ? (
             <div className="row">
