@@ -169,7 +169,7 @@ describe('match setup', () => {
     const team = async (name: string) => (await create('teams', { name, shortName: 'TM', colour: '#1e88e5', logoPath: null })).id;
     const third = await team('Greens'), outside = await team('Greys');
     const cup = await saveTournament(null, {
-      name: 'Cup', startsOn: '2027-01-10', endsOn: null, ballType: 'tennis', overs: 5, pointsWin: 2, pointsTie: 1, pointsNr: 1,
+      name: 'Cup', format: 'league', startsOn: '2027-01-10', endsOn: null, ballType: 'tennis', overs: 5, pointsWin: 2, pointsTie: 1, pointsNr: 1,
     }, [s.teamA, s.teamB, third]);
     await makeFixtures(cup, false);
     const { id, round } = (await listMatches({ tournamentId: cup }))[0];

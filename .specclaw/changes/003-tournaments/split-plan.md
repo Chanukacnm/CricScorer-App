@@ -12,6 +12,7 @@ Tournaments are too big for one PR (cap: 400 changed lines, tests not counted). 
 | 3 | 016-league-fixtures | Make all league fixtures with one tap, change date, ground and teams, start a fixture as a match | FR-18 (league), AC-23 | 380 |
 | 4 | 017-points-table | See the points table with net run rate | FR-19, AC-20, AC-26, AC-27 | 300 |
 | 5 | 018-knockout | Run a knockout: byes, bracket, winners move on, walk-over | FR-18, FR-20, AC-24, AC-28 | 390 |
+| 5b | 021-swap-draw | Swap two teams in the draw before the first match starts (split from 018 on 2026-12-29, size cap) | FR-18 | 60 |
 | 6 | 019-groups-and-knockout | Run 2 to 8 groups, then a seeded knockout | FR-18, AC-25 | 250 |
 | 7 | 020-tournament-leaders | See most runs, most wickets, best figures and the other lists | FR-21, AC-29 | 300 |
 

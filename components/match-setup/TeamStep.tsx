@@ -10,12 +10,14 @@ interface Props {
   setTeam: (k: TeamKey, id: string) => void; onNew: (k: TeamKey) => void;
   /** The tournament of this match. It sets the teams, the overs and the ball. */
   cup?: Tournament;
+  /** The two teams, when the draw of a knockout sets them. */
+  drawn?: string;
 }
 
-export default function TeamStep({ d, teams, set, setTeam, onNew, cup }: Props) {
+export default function TeamStep({ d, teams, set, setTeam, onNew, cup, drawn }: Props) {
   return (
     <>
-      {(['A', 'B'] as const).map((k, i) => (
+      {drawn ? <p className="full"><b>{drawn}</b>. The draw sets the teams.</p> : (['A', 'B'] as const).map((k, i) => (
         <div key={k}>
           <label htmlFor={`team${k}`}>Team {i + 1}</label>
           <select id={`team${k}`} value={d[k].team} onChange={(e) => setTeam(k, e.target.value)}>

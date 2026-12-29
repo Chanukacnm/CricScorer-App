@@ -5,6 +5,7 @@ import { undoEvents } from '../domain/actions';
 import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
 import { inningsScores, type InningsScore } from '../domain/standings';
 import type { EventDraft, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
+import { assertNextNotStarted, assertReady, fillBracket } from './knockout';
 import { StaleMatchError } from './legacy';
 import { create, get, MatchRuleError, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
 import { getDb } from './schema';
@@ -106,6 +107,10 @@ export async function saveSetup(id: string | null, setup: MatchSetup, status: 's
         throw new MatchRuleError('The tournament sets the overs and the ball type.');
       if (![setup.teamA, setup.teamB].every((t) => found.teams.some((x) => x.id === t)))
         throw new MatchRuleError('Both teams must be in the tournament.');
+      if (stored.stage === 'knockout') {
+        if (setup.teamA !== stored.teamA || setup.teamB !== stored.teamB) throw new MatchRuleError('The draw sets the teams of this match. It may have changed: open the match again.');
+        if (status === 'live') await assertReady(stored);
+      }
     }
     return (await update('matches', id, { ...setup, status })).id;
   });
@@ -119,9 +124,10 @@ export async function saveSetup(id: string | null, setup: MatchSetup, status: 's
  */
 export async function saveAction(matchId: string, version: number, change: Change): Promise<number> {
   const db = getDb();
-  return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.outbox, db.meta], async () => {
+  return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.tournaments, db.tournamentTeams, db.outbox, db.meta], async () => {
     const match = await get('matches', matchId);
     if (!match || match.deletedAt !== null) throw new RecordNotFoundError('matches', matchId);
+    if (match.status === 'scheduled' || match.result?.kind === 'walk_over') throw new MatchRuleError('This match has not started, or was decided by a walk-over.');
     const before = await readEvents(matchId);
     if (versionOf(before) !== version) throw new StaleMatchError();
 
@@ -143,8 +149,10 @@ export async function saveAction(matchId: string, version: number, change: Chang
     const state = await readState(match, after), { result } = state;
     const status = result ? 'completed' : 'live';
     if (match.status !== status) {
+      if (match.status === 'completed') await assertNextNotStarted(match);
       const { rev } = await update('matches', matchId, { status, result });
       if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, innings: inningsScores(state) } satisfies Figures });
+      if (match.tournamentId && match.stage === 'knockout') await fillBracket(match.tournamentId);
     }
     return versionOf(after);
   });

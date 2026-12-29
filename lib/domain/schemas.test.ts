@@ -99,3 +99,8 @@ describe('schemas', () => {
     expect(schema.safeParse(value).success).toBe(false);
   });
 });
+
+it('a tie can name the team that goes through, by its id only', () => {
+  const tie = (through?: unknown) => matchSchema.safeParse({ ...match, result: { kind: 'tie', text: 'Match tied', ...(through !== undefined && { through }) } }).success;
+  expect([tie(), tie(u(1)), tie('Harbour Hawks'), tie(null)]).toEqual([true, true, false, false]);
+});

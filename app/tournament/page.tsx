@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { BALL_LABELS } from '@/components/match-setup/TeamStep';
 import FixtureList from '@/components/tournaments/FixtureList';
 import PointsTable from '@/components/tournaments/PointsTable';
-import TournamentForm from '@/components/tournaments/TournamentForm';
+import TournamentForm, { FORMATS } from '@/components/tournaments/TournamentForm';
 import { count, dates } from '@/components/tournaments/TournamentList';
 import { useTournament } from '@/lib/db/hooks';
 import { archive } from '@/lib/db/repo';
@@ -37,9 +37,9 @@ function TournamentPage() {
       <h2>{t.name}</h2>
       {mode === 'edit' ? <TournamentForm tournament={t} joined={teams} onSaved={() => setMode('view')} onCancel={() => setMode('view')} /> : (
         <>
-          <p>{dates(t)} · League · {count(t.overs, 'over')} · {BALL_LABELS[t.ballType]}</p>
-          <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>
-          <PointsTable tournamentId={t.id} teams={teams} />
+          <p>{dates(t)} · {FORMATS[t.format]} · {count(t.overs, 'over')} · {BALL_LABELS[t.ballType]}</p>
+          {t.format === 'league' && <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>}
+          {t.format === 'league' ? <PointsTable tournamentId={t.id} teams={teams} /> : <FixtureList {...data} />}
           <section className="card mt" aria-labelledby="teams-h">
             <h3 id="teams-h">Teams ({teams.length})</h3>
             <ul>
@@ -60,7 +60,7 @@ function TournamentPage() {
               <button type="button" className="btn" onClick={() => setMode('view')}>Keep tournament</button>
             </div>
           )}
-          <FixtureList tournamentId={t.id} teams={teams} />
+          {t.format === 'league' && <FixtureList {...data} />}
         </>
       )}
     </>

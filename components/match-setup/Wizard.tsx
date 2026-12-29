@@ -112,7 +112,7 @@ export default function Wizard({ match, cup }: { match?: Match; cup?: { tourname
       <h2 tabIndex={-1}>{TITLE[step]}</h2>
       <p className="note">Step {STEPS.indexOf(step) + 1} of 3{step !== 'teams' && ` · ${names.A} v ${names.B}`}</p>
       <form onSubmit={next} noValidate aria-label={TITLE[step]}>
-        {step === 'teams' && <TeamStep d={d} teams={teams ?? []} cup={cup?.tournament} set={set} setTeam={setTeam} onNew={(side) => setAdding({ what: 'team', side })} />}
+        {step === 'teams' && <TeamStep d={d} teams={teams ?? []} cup={cup?.tournament} drawn={match?.stage === 'knockout' ? `${names.A} v ${names.B}` : undefined} set={set} setTeam={setTeam} onNew={(side) => setAdding({ what: 'team', side })} />}
         {step === 'xi' && <XiStep d={d} names={names} squads={squads} setSide={setSide} onNew={(side, what) => setAdding({ what, side })} />}
         {step === 'toss' && <TossStep d={d} names={names} set={set} />}
         <p className="err full" role="alert">{err}</p>

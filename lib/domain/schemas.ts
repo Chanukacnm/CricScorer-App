@@ -125,7 +125,8 @@ export const tournamentAdminSchema = z.strictObject({
 
 export const matchResultSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('win'), winner: id, text: text(1, 140) }),
-  z.strictObject({ kind: z.literal('tie'), text: text(1, 140) }),
+  /** `through`: the team that the scorer sends to the next round of a knockout. */
+  z.strictObject({ kind: z.literal('tie'), text: text(1, 140), through: id.optional() }),
   z.strictObject({ kind: z.literal('no_result'), reason: text(1, 140) }),
   z.strictObject({ kind: z.literal('abandoned'), reason: text(1, 140) }),
   z.strictObject({ kind: z.literal('walk_over'), winner: id, reason: text(1, 140) }),
