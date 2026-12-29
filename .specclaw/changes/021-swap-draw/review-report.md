@@ -65,3 +65,9 @@
 ## Verdict Rationale
 
 The store function refuses all cases in SR-33, writes all or nothing, and keeps dates and grounds. The tests check stored data and visible behaviour, not the implementation. No correctness or security defect blocks the PR. The one WARN is a small focus and form-state problem with a one-line fix.
+
+## After the review
+
+- WARN (a hidden form comes back): fixed in 9033d0a for actions in the same tab. For actions in another tab it is accepted, see `design.md`.
+- NOTE (wrong message after the fixtures were removed) and NOTE (`aria-describedby`): fixed in 9033d0a.
+- The other notes are accepted: nothing wrong can be stored.

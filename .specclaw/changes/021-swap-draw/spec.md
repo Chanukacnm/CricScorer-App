@@ -2,7 +2,7 @@
 
 **Change:** 021-swap-draw
 **Created:** 2026-12-29
-**Status:** Approved
+**Status:** Verified
 
 ## Overview
 
@@ -12,7 +12,7 @@ The user corrects a random draw without making it again. The assumptions in `001
 
 ### Functional Requirements
 
-- **FR-18 (teams of a knockout)** Until the first match starts or has a result, the user can swap two teams of the draw.
+- **FR-18 (teams of a knockout)** Until the first match starts or has a result, the user can swap two teams of the draw that do not play each other already.
 
 ### Non-Functional Requirements
 
@@ -38,4 +38,4 @@ NFR-1 (offline), NFR-4 (fail loud) and NFR-6 (accessibility) of 001 apply.
 - 2 teams: they already play each other, so there is no button.
 - A walk-over that was taken back: the next match may still hold its old teams. The swap uses the places in the bracket, not the teams of that match.
 - The form is open in two tabs: the second swap is refused, because it would take the first one back.
-- The setup of a match is open in another tab during the swap: saving it is refused, because the draw sets the teams (SR-32).
+- The setup of a match is open in another tab during the swap: when the swap changed the teams of that match, saving is refused, because the draw sets the teams (SR-32, tested in 018).

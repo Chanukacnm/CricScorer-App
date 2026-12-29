@@ -86,3 +86,10 @@ The review was done by reading code. No test, build or scan was run. The whole c
 ## Verdict Rationale
 
 APPROVED_WITH_NOTES. SR-33 is met, and SR-32 and SR-16 still hold. No path in this change lets another person read or change data, run code or take over an account. The one warning needs two tabs of the same user: an old form can change the draw again. The three notes are hardening, mostly for the time when a second writer exists.
+
+## After the review
+
+- WARN (an old form changes the draw): fixed in 9033d0a. `swapTeams` gets the draw that the form saw and refuses when it is different (unit + e2e).
+- NOTE (format is not checked): fixed in 9033d0a.
+- NOTE (seeds 1 to n): written for 005 in `design.md`.
+- NOTE (a waiting match keeps old teams): accepted in 018.
