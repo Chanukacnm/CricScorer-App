@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, MATCH, rows, setup, uuid } from './__tests__/kit';
-import { bringIn, playBall, setBowler, type BallInput } from './actions';
-import { battingFirst, cardText, tossText, calc, dismissal, MatchDataError, replay, type Setup } from './engine';
+import { bringIn, playBall, setBowler, undoEvents, type BallInput } from './actions';
+import { battingFirst, cardText, tossText, calc, chipLabel, desc, dismissal, MatchDataError, replay, type Setup } from './engine';
 import type { BallPayload, EventDraft, Wicket } from './types';
 
 const start = (over: Partial<Setup> = {}) => {
@@ -128,6 +128,18 @@ describe('run outs on extras (AC-13)', () => {
 it('a 4 or 6 without the boundary flag adds runs but no four or six (AC-16)', () => {
   const c = calc(play(start(), ball(4, 'none', undefined, false), ball(6, 'none', undefined, false), ball(4)).state, 0);
   expect([c.B[0].r, c.B[0].f, c.B[0].s]).toEqual([14, 1, 0]);
+  expect(c.log.map((l) => [desc(l.e), chipLabel(l.e).c])).toEqual([['4 runs', ''], ['6 runs', ''], ['FOUR', 'c4']]);
+});
+
+it('a free hit follows a no ball, and stays until a legal ball (AC-17)', () => {
+  const g = play(start(), ball(0));
+  const free: boolean[] = [];
+  for (const x of ['nb', 'wd', 'nb', 'lb', 'none', 'nb'] as const) { free.push(g.inn.free); play(g, ball(1, x)); }
+  expect(free).toEqual([false, true, true, true, false, false]);
+  expect(g.inn.ev.map((e) => e.free)).toEqual([false, ...free]);
+  expect(g.inn.free).toBe(true);
+  g.remove(undoEvents(g.events)); // the no ball
+  expect(g.inn.free).toBe(false);
 });
 
 describe('stored events', () => {

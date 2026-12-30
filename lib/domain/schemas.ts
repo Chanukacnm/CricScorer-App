@@ -178,6 +178,9 @@ const eventBase = z.strictObject({
 const event = <K extends string, P extends z.ZodType>(kind: K, payload: P) =>
   eventBase.extend({ kind: z.literal(kind), payload });
 
+/** Most characters of the note of a ball. */
+export const MAX_NOTE = 140;
+
 export const wicketSchema = z.strictObject({
   type: z.enum(DISMISSALS),
   playerOut: id,
@@ -192,7 +195,7 @@ export const ballPayloadSchema = z.strictObject({
   nonStriker: id,
   bowler: id,
   wicket: wicketSchema.optional(),
-  commentary: text(1, 140).optional(),
+  commentary: text(1, MAX_NOTE).optional(),
 });
 
 export const matchEventSchema = z.discriminatedUnion('kind', [

@@ -1,6 +1,7 @@
 import { bowlerBlocked, bringIn, setBowler, swapStrike } from '@/lib/domain/actions';
 import { calc, liveEvents, ovs, resultText, XN, type Extra } from '@/lib/domain/engine';
 import Link from 'next/link';
+import NoteField from './NoteField';
 import type { Actions, UI } from './Scorer';
 import WicketPanel from './WicketPanel';
 
@@ -71,10 +72,11 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
 
   if (s.wk) return <WicketPanel s={s} wk={s.wk} pad={pad} />;
 
-  const byeMode = s.x === 'b' || s.x === 'lb';
+  const byeMode = s.x === 'b' || s.x === 'lb', canBeFour = !s.x || s.x === 'nb';
   return (
     <>
       <h2>Score this ball</h2>
+      {inn.free && <p className="hint"><b>Free hit.</b> The batter can only be run out.</p>}
       <p className="lbl">
         {c.W[inn.bw].n} to {c.B[inn.st].n}
         {s.x && <> · <b>{XN[s.x]}</b> selected, now tap the runs</>}
@@ -96,7 +98,9 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
         <button onClick={() => pad.act(swapStrike)}>Swap strike</button>
         <button disabled={c.cur.b.length > 0} title={c.cur.b.length ? 'Only before the first ball of an over' : undefined}
           onClick={() => pad.show({ pick: true })}>Change bowler</button>
+        <button aria-pressed={canBeFour && s.allRun} disabled={!canBeFour} onClick={() => pad.show({ allRun: !s.allRun })}>All run, no boundary</button>
       </div>
+      <NoteField note={s.note} pad={pad} />
     </>
   );
 }

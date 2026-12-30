@@ -19,6 +19,9 @@ export interface Toss { winner: TeamKey; decision: TossDecision }
 /** One delivery. Players are positions in the playing XI of their side. */
 export interface Ball {
   r: number; x: Extra | null; boundary: boolean;
+  /** It was a free hit. */
+  free: boolean;
+  note: string | null;
   w: { t: Dismissal; who: number; fielder: number | null } | null;
   st: number; ns: number; bw: number;
 }
@@ -26,6 +29,8 @@ export interface Innings {
   bat: TeamKey; bowl: TeamKey; ev: Ball[];
   st: number | null; ns: number | null; bw: number | null; closed: boolean;
   tot: number; wk: number; legal: number;
+  /** The next ball is a free hit: a no ball, and no legal ball after it yet. */
+  free: boolean;
 }
 export interface State { cfg: Setup; inn: Innings[]; result: MatchResult | null }
 
@@ -59,7 +64,7 @@ export const isLegal = (b: Ball) => b.x !== 'wd' && b.x !== 'nb';
 const added = (b: Ball) => b.r + (isLegal(b) ? 0 : 1);
 
 const newInnings = (bat: TeamKey): Innings =>
-  ({ bat, bowl: other(bat), ev: [], st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0 });
+  ({ bat, bowl: other(bat), ev: [], st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
 
 export const target = (s: State) => s.inn[0].tot + 1;
 
@@ -135,7 +140,7 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
 type Pos = (key: TeamKey, id: string) => number;
 function toBall(p: BallPayload, inn: Innings, pos: Pos, fail: (why: string) => never): Ball {
   const b: Ball = {
-    r: p.runs, x: p.extra === 'none' ? null : p.extra, boundary: p.boundary, w: null,
+    r: p.runs, x: p.extra === 'none' ? null : p.extra, boundary: p.boundary, w: null, free: inn.free, note: p.commentary ?? null,
     st: pos(inn.bat, p.striker), ns: pos(inn.bat, p.nonStriker), bw: pos(inn.bowl, p.bowler),
   };
   if (b.st === b.ns) fail('the striker and the non-striker are the same player');
@@ -154,6 +159,7 @@ function applyBall(s: State, inn: Innings, b: Ball) {
   inn.ev.push(b);
   inn.tot += added(b);
   if (isLegal(b)) inn.legal++;
+  if (b.x !== 'wd') inn.free = b.x === 'nb';
   if (b.r % 2) [inn.st, inn.ns] = [inn.ns, inn.st];
   if (b.w) {
     inn.wk++;
@@ -250,12 +256,12 @@ export function chipLabel(e: Ball): { t: string; c: string } {
   if (e.w) return { t: 'W', c: 'cw' };
   if (e.x === 'wd' || e.x === 'nb') return { t: `${e.r ? e.r + 1 : ''}${e.x}`, c: 'cx' };
   if (e.x) return { t: `${e.r}${e.x}`, c: 'cx' };
-  return { t: e.r === 0 ? '•' : String(e.r), c: e.r === 4 ? 'c4' : e.r === 6 ? 'c6' : '' };
+  return { t: e.r === 0 ? '•' : String(e.r), c: !e.boundary ? '' : e.r === 4 ? 'c4' : e.r === 6 ? 'c6' : '' };
 }
 
 /** What happened on a ball without a wicket, for the ball by ball list. */
 export function desc(e: Ball): string {
-  const hit = e.r === 4 ? 'FOUR' : e.r === 6 ? 'SIX' : pl(e.r, 'run');
+  const hit = e.boundary && e.r === 4 ? 'FOUR' : e.boundary && e.r === 6 ? 'SIX' : pl(e.r, 'run');
   switch (e.x) {
     case 'wd': return e.r ? `wide, ${pl(e.r, 'run')} taken` : 'wide';
     case 'nb': return e.r ? `no ball, ${hit} off the bat` : 'no ball';

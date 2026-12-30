@@ -51,9 +51,11 @@ h3{font-size:20px;margin:0 0 8px}
 .runs button:active{transform:scale(.97)}
 .runs .b4{background:var(--g);color:#fff;border-color:var(--g)}
 .runs .b6{background:var(--g2);color:var(--gold);border-color:var(--g2)}
-.runs .out{background:var(--red);color:#fff;border-color:var(--red);font-size:26px}
+.runs .out{background:var(--red);color:#fff;border-color:var(--red);font-size:24px;padding:0}
 .tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .tools button,.btn{background:var(--bg);border:2px solid var(--ln);padding:0 16px;font-weight:600}
+.tools button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1c1600}
+.ballnote{display:block;margin-top:12px;color:var(--mut);font-size:14px}.ballnote input{margin-top:4px}
 .btn.pri{background:var(--g);border-color:var(--g);color:#fff}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px}
@@ -95,6 +97,7 @@ td.d{color:var(--mut);font-size:14px}
 .feed{list-style:none;margin:0;padding:0}
 .feed li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--ln);font-size:15px}
 .feed .ov{font-family:var(--head);font-weight:700;color:var(--mut);font-size:17px}
+.feed small{display:block;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
 .feed .hot{font-weight:700}
 .feed .wk{color:var(--red);font-weight:700}
 .side>*+*{margin-top:18px}

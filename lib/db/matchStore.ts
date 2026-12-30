@@ -9,7 +9,7 @@ import type { EventDraft, Match, MatchEvent, MatchResult, Player, Team } from '.
 import { assertCanChange, assertReady, fillBracket } from './knockout';
 import { StaleMatchError } from './legacy';
 import { create, get, MatchRuleError, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
-import { getDb } from './schema';
+import { getDb, inside } from './schema';
 import { loadTournament } from './tournaments';
 
 /** `events` holds every stored event, the undone ones too: they keep their place in the order. */
@@ -134,35 +134,39 @@ export async function saveSetup(id: string | null, setup: MatchSetup, status: 's
 export async function saveAction(matchId: string, version: number, change: Change): Promise<number> {
   const db = getDb();
   return db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.tournaments, db.tournamentTeams, db.outbox, db.meta], async () => {
-    const match = await get('matches', matchId);
+    const match = await inside(get('matches', matchId));
     if (!match || match.deletedAt !== null) throw new RecordNotFoundError('matches', matchId);
     if (match.status === 'scheduled' || match.result?.kind === 'walk_over') throw new MatchRuleError('This match has not started, or was decided by a walk-over.');
-    const before = await readEvents(matchId);
+    const before = await inside(readEvents(matchId));
     if (versionOf(before) !== version) throw new StaleMatchError();
 
     let after: MatchEvent[];
     if ('undo' in change) {
       if (undoEvents(before)[0]?.id !== change.undo) throw new MatchDataError(matchId, null, 'only the last action can be undone');
       after = markUndone(before);
-      for (const [i, e] of after.entries()) if (e !== before[i]) await put(db, 'matchEvents', validate('matchEvents', e), 'delete');
+      for (const [i, e] of after.entries()) if (e !== before[i]) await inside(put(db, 'matchEvents', validate('matchEvents', e), 'delete'));
     } else {
       const from = nextSeq(before);
       const rows = change.add.map((e) => validate('matchEvents', e));
       rows.forEach((e, i) => {
         if (e.matchId !== matchId || e.seq !== from + i || e.deletedAt !== null) throw new MatchDataError(matchId, e.seq, 'is not the next event of this match');
-        if (e.kind === 'ball') refuseWicket(e.payload);
       });
-      for (const e of rows) await put(db, 'matchEvents', e, 'upsert');
+      for (const e of rows) await inside(put(db, 'matchEvents', e, 'upsert'));
       after = [...before, ...rows];
     }
 
-    const state = await readState(match, after), { result } = state;
+    const state = await inside(readState(match, after)), { result } = state;
+    if ('add' in change) {
+      // The replay knows which balls are free hits. A throw here also takes back the rows written above.
+      const added = after.slice(before.length).filter((e) => e.kind === 'ball'), balls = state.inn.flatMap((i) => i.ev).slice(-added.length);
+      added.forEach((e, i) => refuseWicket(e.payload, balls[i].free));
+    }
     const status = result ? 'completed' : 'live';
     if (match.status !== status) {
-      if (match.status === 'completed') await assertCanChange(match);
-      const { rev } = await update('matches', matchId, { status, result });
+      if (match.status === 'completed') await inside(assertCanChange(match));
+      const { rev } = await inside(update('matches', matchId, { status, result }));
       if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, ...figuresOf(state, after) } satisfies Figures });
-      if (match.tournamentId && match.stage === 'knockout') await fillBracket(match.tournamentId);
+      if (match.tournamentId && match.stage === 'knockout') await inside(fillBracket(match.tournamentId));
     }
     return versionOf(after);
   });
