@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Page } from '@playwright/test';
-import { installOffline, newMatch, readyToScore, savedBalls } from './helpers';
+import { installOffline, newMatch, readyToScore, savedBalls, scoreMatch, startFixture } from './helpers';
 
 // AC-40 / NFR-1: after one online visit every page opens, and a full match can be created,
 // scored and viewed with the network off. AC-57: the worker's cache rules.
@@ -32,7 +32,7 @@ async function playOfflineMatch(page: Page, known = false) {
 }
 
 test('with the network off every page opens and a match is created, scored and kept (AC-40)', async ({ page, context }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await installOffline(page);
   // A saved match made while online.
   await page.getByRole('button', { name: 'Load sample match' }).click();
@@ -104,6 +104,36 @@ test('with the network off every page opens and a match is created, scored and k
   await expect(bye).toHaveText(other);
   await page.reload();
   await expect(page.getByRole('group', { name: 'Final', exact: true })).toContainText(other);
+  // Groups, their fixtures, and the knockout from the tables.
+  await page.goto('/tournaments');
+  await page.getByRole('button', { name: 'New tournament' }).click();
+  await page.getByLabel('Tournament name').fill('Moon Cup');
+  await page.getByLabel('Start date').fill('2027-01-10');
+  await page.getByLabel('Format').selectOption({ label: 'Groups and knockout' });
+  await page.getByLabel('Teams of each group that go through').fill('2');
+  await page.getByLabel('Overs per innings').fill('1');
+  for (const t of ['Hill Hawks', 'Valley Voles', 'Lake Larks']) await page.getByRole('button', { name: t }).click();
+  await page.getByRole('button', { name: 'New team' }).click();
+  await page.getByLabel('Team name').fill('Moor Mice');
+  await page.getByRole('button', { name: 'Create team' }).click();
+  await page.getByRole('button', { name: 'Create tournament' }).click();
+  for (const [t, g] of [['Hill Hawks', 'A'], ['Valley Voles', 'A'], ['Lake Larks', 'B'], ['Moor Mice', 'B']]) {
+    await page.getByLabel(t).selectOption({ label: `Group ${g}` });
+    await expect(page.getByLabel(t).locator('option:checked')).toHaveText(`Group ${g}`);
+  }
+  await page.getByRole('button', { name: 'Teams play once' }).click();
+  const group = page.getByRole('group', { name: 'Group A, round 1' });
+  const pair = (await group.locator('b').innerText()).split(' v ') as [string, string];
+  await group.getByRole('link').click();
+  await startFixture(page, pair);
+  await readyToScore(page);
+  await scoreMatch(page);
+  await page.getByRole('link', { name: '← Tournament' }).click();
+  await page.getByRole('button', { name: 'Make the knockout' }).click();
+  await expect(page.getByRole('heading', { name: 'Knockout (2)' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Knockout (2)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fixtures (2)' })).toBeVisible();
   await page.goto('/players');
   await page.getByRole('link', { name: /Harry Hawk/ }).click();
   await expect(page).toHaveURL(/\/player\?id=/);

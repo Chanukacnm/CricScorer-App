@@ -82,7 +82,7 @@ test('a fixture is started, scored to its result, and blocks changes (AC-109, AC
   await page.getByLabel('Overs').fill('2');
   await press(page, 'Save tournament');
   const alert = page.locator('form').getByRole('alert');
-  await expect(alert).toHaveText('The format, teams, overs and ball type cannot change while there are fixtures. Remove the fixtures first.');
+  await expect(alert).toHaveText('The format, groups, teams, overs and ball type cannot change while there are fixtures. Remove the fixtures first.');
   await page.getByLabel('Overs').fill('1');
   await page.getByLabel('Tournament name').fill('Winter Cup');
   await press(page, 'Save tournament');
@@ -99,7 +99,7 @@ test('a fixture is started, scored to its result, and blocks changes (AC-109, AC
   await press(page, 'Edit tournament');
   await page.getByLabel('Ball type').selectOption('tennis');
   await press(page, 'Save tournament');
-  await expect(alert).toHaveText('The format, teams, overs and ball type cannot change after a match has started.');
+  await expect(alert).toHaveText('The format, groups, teams, overs and ball type cannot change after a match has started.');
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Red Lions/ })).toHaveCount(1);
 

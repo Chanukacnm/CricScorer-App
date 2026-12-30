@@ -6,8 +6,8 @@ import type { MatchResult, Tournament } from './types';
 export interface InningsScore { team: string; runs: number; balls: number }
 export interface FinishedMatch { teamA: string; teamB: string; result: MatchResult; innings: InningsScore[] }
 export type PointsRules = Pick<Tournament, 'pointsWin' | 'pointsTie' | 'pointsNr'>;
-/** `nrr` is null while the team has no overs to divide by. */
-export interface Standing { teamId: string; p: number; w: number; l: number; t: number; nr: number; pts: number; nrr: number | null }
+/** `nrr` is null while the team has no overs to divide by. `level`: only the order of the ids puts it below the row before. */
+export interface Standing { teamId: string; p: number; w: number; l: number; t: number; nr: number; pts: number; nrr: number | null; level: boolean }
 
 /** Balls of innings k that count for the net run rate: a side that is all out counts its full overs. */
 export function oversBalls(s: State, k: number): number {
@@ -54,14 +54,15 @@ export function standings(teamIds: string[], rules: PointsRules, matches: Finish
   const rows = [...sums].map(([teamId, { p, w, l, t, nr, ...n }]): Standing => ({
     teamId, p, w, l, t, nr,
     pts: w * rules.pointsWin + t * rules.pointsTie + nr * rules.pointsNr,
-    nrr: n.faced && n.bowled ? (n.runs * 6) / n.faced - (n.given * 6) / n.bowled : null,
+    nrr: n.faced && n.bowled ? (n.runs * 6) / n.faced - (n.given * 6) / n.bowled : null, level: false,
   }));
   const level = (a: Standing, b: Standing) => a.pts === b.pts && nrrKey(a) === nrrKey(b);
   const headToHead = new Map(rows.map((x) => {
     const rivals = rows.filter((y) => level(x, y)).map((y) => y.teamId);
     return [x.teamId, matches.filter((m) => winnerOf(m.result) === x.teamId && rivals.includes(m.teamA) && rivals.includes(m.teamB)).length];
   }));
-  return rows.sort((a, b) => b.pts - a.pts || nrrKey(b) - nrrKey(a) || headToHead.get(b.teamId)! - headToHead.get(a.teamId)!);
+  const order = (a: Standing, b: Standing) => b.pts - a.pts || nrrKey(b) - nrrKey(a) || headToHead.get(b.teamId)! - headToHead.get(a.teamId)!;
+  return rows.sort(order).map((r, i) => ({ ...r, level: i > 0 && order(rows[i - 1], r) === 0 }));
 }
 
 /** With a sign and 3 decimals, or a dash when there is none yet. */

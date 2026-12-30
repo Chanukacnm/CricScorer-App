@@ -102,7 +102,7 @@ describe('AC-20, AC-27: points and order', () => {
     const [x, y, z] = standings(['X', 'Y', 'Z'], { pointsWin: 5, pointsTie: 3, pointsNr: 2 }, m);
     expect(x).toMatchObject({ teamId: 'X', p: 5, w: 1, l: 1, t: 1, nr: 2, pts: 12 });
     expect(y).toMatchObject({ teamId: 'Y', p: 5, w: 1, l: 1, t: 1, nr: 2, pts: 12 });
-    expect(z).toEqual({ teamId: 'Z', p: 0, w: 0, l: 0, t: 0, nr: 0, pts: 0, nrr: null });
+    expect(z).toEqual({ teamId: 'Z', p: 0, w: 0, l: 0, t: 0, nr: 0, pts: 0, nrr: null, level: false });
   });
 
   it('points come before the net run rate, and the net run rate before head-to-head', () => {

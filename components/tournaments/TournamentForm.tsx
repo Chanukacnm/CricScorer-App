@@ -17,8 +17,12 @@ const MESSAGES: Record<string, string> = {
   overs: 'Overs must be a whole number from 1 to 50.',
   ...Object.fromEntries(POINTS.map(([k, label]) => [k, `${label} must be a whole number from 0 to 10.`])),
 };
-/** Groups come with 019. */
-export const FORMATS: Partial<Record<TournamentFormat, string>> = { league: 'League', knockout: 'Knockout' };
+export const FORMATS: Record<TournamentFormat, string> = { league: 'League', knockout: 'Knockout', groups_knockout: 'Groups and knockout' };
+const ABOUT: Record<TournamentFormat, string> = {
+  league: 'League: every team plays the other teams, and a table shows the points.',
+  knockout: 'Knockout: the winner of a match goes to the next round, the other team is out.',
+  groups_knockout: 'Groups and knockout: every team plays the other teams of its group. The best teams of each group play a knockout.',
+};
 /** An empty field is not 0: it gives NaN, which the save refuses. */
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : Number.NaN);
 
@@ -28,6 +32,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
   const [v, setV] = useState({
     name: t?.name ?? '', startsOn: t?.startsOn ?? '', endsOn: t?.endsOn ?? '', overs: String(t?.overs ?? 20),
     pointsWin: String(t?.pointsWin ?? 2), pointsTie: String(t?.pointsTie ?? 1), pointsNr: String(t?.pointsNr ?? 1),
+    groups: t?.format === 'groups_knockout' ? String(t.groups) : '2', qualifyPerGroup: String(t?.qualifyPerGroup ?? 2),
   });
   const [ballType, setBallType] = useState<BallType>(t?.ballType ?? 'tennis');
   const [format, setFormat] = useState<TournamentFormat>(t?.format ?? 'league');
@@ -68,6 +73,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
       onSaved(await saveTournament(t?.id ?? null, {
         name: v.name.trim(), format, startsOn: v.startsOn, endsOn: v.endsOn || null, ballType, overs: whole(v.overs),
         pointsWin: whole(v.pointsWin), pointsTie: whole(v.pointsTie), pointsNr: whole(v.pointsNr),
+        ...(format === 'groups_knockout' && { groups: whole(v.groups), qualifyPerGroup: whole(v.qualifyPerGroup) }),
       }, chosen));
     } catch (x) {
       if (x instanceof RowValidationError) setErr(MESSAGES[String(x.issues[0].path[0])] ?? x.message);
@@ -106,7 +112,9 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
       {input('startsOn', 'Start date', { type: 'date' })}
       {input('endsOn', 'End date (optional)', { type: 'date' })}
       {input('overs', 'Overs per innings', { inputMode: 'numeric' })}
-      {format === 'league' && POINTS.map(([key, label]) => input(key, label, { inputMode: 'numeric' }))}
+      {format === 'groups_knockout' && input('groups', 'Number of groups', { inputMode: 'numeric' })}
+      {format === 'groups_knockout' && input('qualifyPerGroup', 'Teams of each group that go through', { inputMode: 'numeric' })}
+      {format !== 'knockout' && POINTS.map(([key, label]) => input(key, label, { inputMode: 'numeric' }))}
       <div className="full" role="group" aria-labelledby="t-teams">
         <h3 id="t-teams" tabIndex={-1}>Teams · {chosen.length} chosen</h3>
         {teams?.length === 0 && <p className="hint">No teams yet. Add a new team.</p>}
@@ -120,7 +128,7 @@ export default function TournamentForm({ tournament: t, joined = [], onSaved, on
         </div>
         <button type="button" className="btn" onClick={() => setAdding(true)}>New team</button>
       </div>
-      <p className="note full">{format === 'league' ? 'League: every team plays the other teams, and a table shows the points.' : 'Knockout: the winner of a match goes to the next round, the other team is out.'}</p>
+      <p className="note full">{ABOUT[format]}</p>
       <p className="err full" role="alert">{err}</p>
       <div className="row full">
         <button type="submit" className="btn pri" disabled={busy}>{t ? 'Save tournament' : 'Create tournament'}</button>

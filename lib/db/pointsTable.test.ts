@@ -19,16 +19,16 @@ async function league() {
 describe('the points table from the stored balls', () => {
   it('counts finished matches only, a rename changes nothing, and Undo takes the match out (AC-113)', async () => {
     const l = await league(), [ants, bees, cats] = l.teams;
-    expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 0, rows: [{ teamId: ants }, { teamId: bees }, { teamId: cats }] });
+    expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 0, groups: [[{ teamId: ants }, { teamId: bees }, { teamId: cats }]] });
     const id = await play(l, ants, cats);
     await update('teams', cats, { name: 'Tigers' });
     await archive('teams', ants);
     // Ants 6 all out: 6 balls count = 6.000. Cats 7 in 2 balls = 21.000. Bees have not played.
-    expect(await loadPointsTable(l.cup)).toEqual({ finished: 1, rows: [
-      { teamId: cats, p: 1, w: 1, l: 0, t: 0, nr: 0, pts: 3, nrr: 15 },
-      { teamId: bees, p: 0, w: 0, l: 0, t: 0, nr: 0, pts: 0, nrr: null },
-      { teamId: ants, p: 1, w: 0, l: 1, t: 0, nr: 0, pts: 0, nrr: -15 },
-    ] });
+    expect(await loadPointsTable(l.cup)).toEqual({ finished: 1, groups: [[
+      { teamId: cats, p: 1, w: 1, l: 0, t: 0, nr: 0, pts: 3, nrr: 15, level: false },
+      { teamId: bees, p: 0, w: 0, l: 0, t: 0, nr: 0, pts: 0, nrr: null, level: false },
+      { teamId: ants, p: 1, w: 0, l: 1, t: 0, nr: 0, pts: 0, nrr: -15, level: false },
+    ]] });
     await undo(id);
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 0 });
     await archive('tournaments', l.cup);
@@ -62,14 +62,14 @@ describe('the points table from the stored balls', () => {
     expect(await get('matches', id)).toMatchObject({ result: { kind: 'tie' } });
     // Both made 6 and were all out: 6.000 each.
     const row = { p: 1, w: 0, l: 0, t: 1, nr: 0, pts: 1, nrr: 0 };
-    expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 1, rows: [{ teamId: ants, ...row }, { teamId: bees, ...row }, { p: 0 }] });
+    expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 1, groups: [[{ teamId: ants, ...row, level: false }, { teamId: bees, ...row, level: true }, { p: 0, level: false }]] });
   });
 
   it.each(['completed', 'abandoned'] as const)('a stored no result with status %s counts as NR without its balls (AC-20)', async (status) => {
     const l = await league(), id = (await listMatches({ tournamentId: l.cup }))[0].id;
     await update('matches', id, { status, result: { kind: 'no_result', reason: 'Rain' } });
     const table = (await loadPointsTable(l.cup))!;
-    expect('rows' in table && table.rows.map((r) => [r.p, r.nr, r.pts, r.nrr])).toEqual([[1, 1, 1, null], [1, 1, 1, null], [0, 0, 0, null]]);
+    expect('groups' in table && table.groups[0].map((r) => [r.p, r.nr, r.pts, r.nrr])).toEqual([[1, 1, 1, null], [1, 1, 1, null], [0, 0, 0, null]]);
   });
 
   it('SR-31 (AC-114): names a finished match that cannot be counted, and gives no table', async () => {

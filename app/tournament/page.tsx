@@ -19,7 +19,7 @@ function TournamentPage() {
 
   if (data === undefined) return <p className="note">Loading tournament…</p>;
   if (data === null) return <p className="note">This tournament was not found. <Link href="/tournaments">Back to tournaments</Link></p>;
-  const { tournament: t, teams } = data;
+  const { tournament: t, teams, matches } = data, grouped = t.format === 'groups_knockout';
 
   async function doArchive() {
     try {
@@ -38,8 +38,10 @@ function TournamentPage() {
       {mode === 'edit' ? <TournamentForm tournament={t} joined={teams} onSaved={() => setMode('view')} onCancel={() => setMode('view')} /> : (
         <>
           <p>{dates(t)} · {FORMATS[t.format]} · {count(t.overs, 'over')} · {BALL_LABELS[t.ballType]}</p>
-          {t.format === 'league' && <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>}
-          {t.format === 'league' ? <PointsTable tournamentId={t.id} teams={teams} /> : <FixtureList {...data} />}
+          {grouped && <p className="note">{t.groups} groups. Go through from each group: {t.qualifyPerGroup}</p>}
+          {t.format !== 'knockout' && <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>}
+          {(t.format === 'knockout' || (grouped && matches.length > 0)) && <FixtureList {...data} knockout />}
+          {t.format !== 'knockout' && <PointsTable tournamentId={t.id} teams={teams} />}
           <section className="card mt" aria-labelledby="teams-h">
             <h3 id="teams-h">Teams ({teams.length})</h3>
             <ul>
@@ -60,7 +62,7 @@ function TournamentPage() {
               <button type="button" className="btn" onClick={() => setMode('view')}>Keep tournament</button>
             </div>
           )}
-          {t.format === 'league' && <FixtureList {...data} />}
+          {t.format !== 'knockout' && <FixtureList {...data} knockout={false} />}
         </>
       )}
     </>

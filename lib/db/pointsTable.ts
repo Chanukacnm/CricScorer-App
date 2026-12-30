@@ -1,15 +1,14 @@
-// The points table of a tournament, worked out from its finished matches each time.
+// The points tables of a tournament, worked out from its finished matches each time.
 import Dexie from 'dexie';
 import { MatchDataError } from '../domain/engine';
 import { inningsScores, standings, type FinishedMatch, type Standing } from '../domain/standings';
 import type { Match, MatchResult } from '../domain/types';
 import { FIGURES_VERSION, figuresKey, readEvents, readState, type Figures } from './matchStore';
-import { listMatches } from './repo';
 import { getDb } from './schema';
 import { loadTournament } from './tournaments';
 
-/** `broken` is a finished match that cannot be counted. Then there is no table: it would be wrong. */
-export type PointsTable = { rows: Standing[]; finished: number } | { broken: Match };
+/** `groups` has a table for each group; a league is one group. `broken` is a finished match that cannot be counted. Then there is no table: it would be wrong. */
+export type PointsTable = { groups: Standing[][]; finished: number } | { broken: Match };
 
 /** Not the text: it has the team names, which can change after the match. */
 const sameResult = (a: MatchResult | null, b: MatchResult) =>
@@ -33,19 +32,20 @@ export async function loadPointsTable(tournamentId: string): Promise<PointsTable
   return db.transaction('r', [db.tournaments, db.tournamentTeams, db.teams, db.players, db.matches, db.matchEvents, db.meta], async () => {
     const found = await loadTournament(tournamentId);
     if (!found) return null;
-    const teamIds = found.teams.map((t) => t.id), done: FinishedMatch[] = [];
-    for (const m of await listMatches({ tournamentId })) {
-      if (m.status === 'scheduled' || m.status === 'live') continue;
+    const done: FinishedMatch[][] = found.groups.map(() => []);
+    for (const m of found.matches) {
+      if (m.status === 'scheduled' || m.status === 'live' || m.stage === 'knockout') continue;
+      const group = (m.groupNo ?? 1) - 1;
       try {
         const one = await finishedMatch(m);
-        standings(teamIds, found.tournament, [one]); // refuses a wrong team, winner or innings while the match is known
-        done.push(one);
+        standings(found.groups[group], found.tournament, [one]); // refuses a wrong team, winner or innings while the match is known
+        done[group].push(one);
       } catch (e) {
         if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
         console.error('CricScorer: this match cannot be counted in the points table', m.id, e);
         return { broken: m };
       }
     }
-    return { rows: standings(teamIds, found.tournament, done), finished: done.length };
+    return { groups: found.groups.map((ids, i) => standings(ids, found.tournament, done[i])), finished: done.flat().length };
   });
 }
