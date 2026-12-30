@@ -140,6 +140,18 @@ export async function installOffline(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Online · works offline' })).toBeVisible();
 }
 
+/** Removes the saved figures of all matches, as if they came from a version without them. */
+export const dropFigures = (page: Page) => page.evaluate(() => new Promise<void>((resolve, reject) => {
+  const open = indexedDB.open('CricScorerDB');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const tx = open.result.transaction('meta', 'readwrite');
+    tx.objectStore('meta').delete(IDBKeyRange.bound('figures:', 'figures;'));
+    tx.oncomplete = () => { open.result.close(); resolve(); };
+    tx.onerror = () => reject(tx.error);
+  };
+}));
+
 /** Stores a tie as the result of a match that was won: its record does not agree with its balls. */
 export async function breakResult(page: Page, id: string) {
   await page.evaluate((matchId) => new Promise<void>((resolve, reject) => {

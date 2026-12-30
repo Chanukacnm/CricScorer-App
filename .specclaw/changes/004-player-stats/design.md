@@ -7,6 +7,7 @@
 - **Best innings and best bowling** use the same order as the leaders (`highKey`, `bestKey`). The rule "more than 0" moves from these keys to the lists of the leaders, because a career can have a highest score of 0.
 - **`lib/db/career.ts`** goes through the finished matches of the player with `countMatches`, like the points table and the leaders. The first broken match stops it.
 - **`listMatches` gets a filter `playerId`** (in the playing XI). `keepFigures` takes a match filter, so it works for a tournament and for a player.
+- **`inside` in `lib/db/schema.ts`.** Dexie finds the open transaction by a mark ("zone") that a plain `await` of our own async function can lose while other reads run on the same page. The player page runs three reads at once, and about 1 of 5 visits failed with "Transaction committed too early". `inside(step)` keeps the mark. It is used in `loadCareer` and in the steps of `lib/db/pointsTable.ts`. Measured in Chrome: 16 of 80 visits failed before, 0 of 60 after, also for a broken match. The tournament and match pages did not fail (0 of 80). A browser test opens the page 36 times.
 - **Screen:** `components/players/Career.tsx`, above the form. A grid of label and number, so 12 numbers fit on a phone without a wide table.
 - **For 010:** a match that stopped early must count. Now only a win or a tie counts (`isPlayed`).
 - **For 011:** a super over must not count.

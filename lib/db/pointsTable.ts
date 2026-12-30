@@ -6,7 +6,7 @@ import { standings, type FinishedMatch, type Standing } from '../domain/standing
 import type { Match, MatchResult } from '../domain/types';
 import { FIGURES_VERSION, figuresKey, figuresOf, readEvents, readState, type Figures } from './matchStore';
 import { listMatches, type MatchFilter } from './repo';
-import { getDb } from './schema';
+import { getDb, inside } from './schema';
 import { loadTournament } from './tournaments';
 
 /** `groups` has a table for each group; a league is one group. `broken` is a finished match that cannot be counted. Then there is no table: it would be wrong. */
@@ -24,7 +24,7 @@ const isCurrent = (f: Figures | undefined, m: Match, result: MatchResult) => f?.
 export const isPlayed = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
 
 async function replayed(match: Match, result: MatchResult) {
-  const s = await readState(match, await readEvents(match.id));
+  const s = await inside(readState(match, await inside(readEvents(match.id))));
   if (!sameResult(s.result, result)) throw new MatchDataError(match.id, null, 'the stored result is not the result of its balls');
   return figuresOf(s);
 }
@@ -42,7 +42,7 @@ export async function keepFigures(filter: MatchFilter): Promise<void> {
     await db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.meta], async () => {
       const m = await db.matches.get(id);
       if (!m?.result || !isPlayed(m.result)) return;
-      await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await replayed(m, m.result)) } satisfies Figures });
+      await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await inside(replayed(m, m.result))) } satisfies Figures });
     }).catch((e) => { if (!(e instanceof MatchDataError)) throw e; }); // the tables name a broken match
   }
 }
@@ -55,15 +55,15 @@ async function finishedMatch(match: Match, saved: Figures | undefined): Promise<
     return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [], field: [] } };
   }
   if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players };
-  return { teamA, teamB, result, ...(await replayed(match, result)) };
+  return { teamA, teamB, result, ...(await inside(replayed(match, result))) };
 }
 
 /** Counts the finished matches one by one. Returns the first one that cannot be counted, or null. */
 export async function countMatches(matches: Match[], what: string, count: (m: Match, one: CountedMatch) => unknown): Promise<Match | null> {
-  const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await savedFigures(done);
+  const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await inside(savedFigures(done));
   for (const [i, m] of done.entries()) {
     try {
-      await count(m, await finishedMatch(m, saved[i]));
+      await count(m, await inside(finishedMatch(m, saved[i])));
     } catch (e) {
       if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
       console.error(`CricScorer: this match cannot be counted in the ${what}`, m.id, e);
