@@ -29,11 +29,15 @@ async function replayed(match: Match, result: MatchResult) {
   return figuresOf(s);
 }
 
+/** The saved figures of each match, in one read. */
+const savedFigures = async (matches: Match[]) =>
+  (await getDb().meta.bulkGet(matches.map((m) => figuresKey(m.id)))).map((row) => row?.value as Figures | undefined);
+
 /** Stores the figures of finished matches that have none, or old ones, once. Replaying a big league at each visit takes seconds. */
 export async function keepFigures(tournamentId: string): Promise<void> {
   const db = getDb(), matches = (await listMatches({ tournamentId })).filter((m) => played(m.result));
-  const saved = await db.meta.bulkGet(matches.map((m) => figuresKey(m.id)));
-  for (const { id } of matches.filter((m, i) => !isCurrent(saved[i]?.value as Figures | undefined, m, m.result!))) {
+  const saved = await savedFigures(matches);
+  for (const { id } of matches.filter((m, i) => !isCurrent(saved[i], m, m.result!))) {
     // One short transaction for each match, so that scoring in another tab does not wait.
     await db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.meta], async () => {
       const m = await db.matches.get(id);
@@ -43,24 +47,23 @@ export async function keepFigures(tournamentId: string): Promise<void> {
   }
 }
 
-async function finishedMatch(match: Match): Promise<CountedMatch> {
+async function finishedMatch(match: Match, saved: Figures | undefined): Promise<CountedMatch> {
   const { teamA, teamB, result } = match;
   if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
   if (!played(result)) {
     if (liveEvents(await readEvents(match.id)).some((e) => e.kind === 'ball')) throw new MatchDataError(match.id, null, `has balls, but its result is '${result.kind}'`);
     return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [] } };
   }
-  const saved = (await getDb().meta.get(figuresKey(match.id)))?.value as Figures | undefined;
   if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players };
   return { teamA, teamB, result, ...(await replayed(match, result)) };
 }
 
 /** Counts the finished matches one by one. Returns the first one that cannot be counted, or null. */
 export async function countMatches(matches: Match[], what: string, count: (m: Match, one: CountedMatch) => unknown): Promise<Match | null> {
-  for (const m of matches) {
-    if (m.status === 'scheduled' || m.status === 'live') continue;
+  const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await savedFigures(done);
+  for (const [i, m] of done.entries()) {
     try {
-      await count(m, await finishedMatch(m));
+      await count(m, await finishedMatch(m, saved[i]));
     } catch (e) {
       if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
       console.error(`CricScorer: this match cannot be counted in the ${what}`, m.id, e);

@@ -22,7 +22,7 @@ export async function loadLeaders(tournamentId: string): Promise<Leaders | null>
       const all = [...players.bat, ...players.bowl];
       if (all.some((x) => x.team !== m.teamA && x.team !== m.teamB)) throw new MatchDataError(m.id, null, 'a player has figures for a team that did not play');
       const ids = [...new Set(all.map((x) => x.id))].filter((id) => !people.has(id));
-      (await db.players.bulkGet(ids)).forEach((p, i) => {
+      if (ids.length > 0) (await db.players.bulkGet(ids)).forEach((p, i) => {
         if (!p) throw new MatchDataError(m.id, null, `player ${ids[i]} not found`);
         people.set(p.id, p);
       });

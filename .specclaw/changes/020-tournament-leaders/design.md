@@ -14,3 +14,4 @@
 - **For 011:** a super over must not count in these figures.
 - **For 005:** delete `figures:<matchId>` when a match or any of its events comes from the server (events can change while the match row stays the same), and never accept them from a client.
 - **New dependencies:** none.
+- **Speed, measured in Chrome on a desktop computer** (32 teams, 496 matches of 20 overs, 140,000 events): the first visit after this update takes about 7 s, because it replays all old matches once. Later visits show the points table and the leaders in about 0.5 s, page load included. All saved figures are read in one go.
