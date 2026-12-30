@@ -13,3 +13,9 @@
 - **For 011:** a super over must not count.
 - **For 023:** the filters go into `loadCareer`.
 - **New dependencies:** none.
+
+## After the review
+
+- `inside` is now used for every step of the points table and the leaders too. They did not fail in the measurements, but they had the same weakness.
+- The limits (49, 50, 99, 100 runs; 2, 3, 4, 5 wickets) are tested one by one. The check for a wrong team is tested for batting, bowling and fielding.
+- The labels are "3-wkt hauls" and "5-wkt hauls". The loading texts are announced by a screen reader.

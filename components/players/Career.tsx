@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useCareer, useFiguresKept } from '@/lib/db/hooks';
 
-function Record({ playerId }: { playerId: string }) {
+function CareerRecord({ playerId }: { playerId: string }) {
   const data = useCareer(playerId);
-  if (!data) return <p className="note">Loading the career record…</p>;
+  if (!data) return <p className="note" role="status">Loading the career record…</p>;
   if ('broken' in data) {
     return (
       <p className="errbar" role="alert">
@@ -37,7 +37,7 @@ export default function Career({ playerId }: { playerId: string }) {
   return (
     <section className="card career" aria-labelledby="career-h">
       <h3 id="career-h">Career record</h3>
-      {kept ? <Record playerId={playerId} /> : <p className="note">Working out the figures of the matches…</p>}
+      {kept ? <CareerRecord playerId={playerId} /> : <p className="note" role="status">Working out the figures of the matches…</p>}
     </section>
   );
 }

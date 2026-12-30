@@ -26,7 +26,7 @@ describe('AC-31: five matches, worked out by hand', () => {
     expect(career('Ann', season).matches).toBe(5);
     expect(show(season)).toEqual([
       ['Innings 4', 'Not outs 2', 'Runs 156', 'Balls 101', 'Highest 100', 'Average 78.00', 'Strike rate 154.5', '50s 1', '100s 1', '4s 16', '6s 6', 'Ducks 1'],
-      ['Overs 14.1', 'Maidens 3', 'Runs 72', 'Wickets 11', 'Best 5/25', 'Average 6.55', 'Economy 5.08', 'Strike rate 7.7', '3 wickets 2', '5 wickets 1'],
+      ['Overs 14.1', 'Maidens 3', 'Runs 72', 'Wickets 11', 'Best 5/25', 'Average 6.55', 'Economy 5.08', 'Strike rate 7.7', '3-wkt hauls 2', '5-wkt hauls 1'],
       ['Catches 3', 'Run outs 1', 'Stumpings 1'],
     ]);
   });
@@ -37,9 +37,10 @@ describe('AC-31: five matches, worked out by hand', () => {
   });
 
   it('the limits: 49, 50, 99 and 100 runs; 2, 3, 4 and 5 wickets', () => {
-    const m = match({ bat: [49, 50, 99, 100].map((r) => bat(r, 50, 0, 0)), bowl: [2, 3, 4, 5].map((w) => bowl(24, 0, 10, w)) });
-    expect(show([m])[0]).toEqual(expect.arrayContaining(['50s 2', '100s 1', 'Ducks 0']));
-    expect(show([m])[1]).toEqual(expect.arrayContaining(['3 wickets 2', '5 wickets 1']));
+    for (const [r, fifties, hundreds] of [[49, 0, 0], [50, 1, 0], [99, 1, 0], [100, 0, 1]])
+      expect(show([match({ bat: [bat(r, 50, 0, 0)] })])[0], `${r} runs`).toEqual(expect.arrayContaining([`50s ${fifties}`, `100s ${hundreds}`]));
+    for (const [w, three, five] of [[2, 0, 0], [3, 1, 0], [4, 1, 0], [5, 0, 1]])
+      expect(show([match({ bowl: [bowl(24, 0, 10, w)] })])[1], `${w} wickets`).toEqual(expect.arrayContaining([`3-wkt hauls ${three}`, `5-wkt hauls ${five}`]));
   });
 
   it('never shows 0 for a number that cannot be worked out', () => {
@@ -50,7 +51,7 @@ describe('AC-31: five matches, worked out by hand', () => {
 
   it('a player who only fielded, and a player without a match', () => {
     expect(show([match({})])).toEqual([[], [], ['Catches 0', 'Run outs 0', 'Stumpings 0']]);
-    expect([career('Ann', []).matches, show([])]).toEqual([0, [[], [], []]]);
+    expect([career('Ann', []).matches, show([])]).toEqual([0, [[], [], ['Catches 0', 'Run outs 0', 'Stumpings 0']]]);
   });
 });
 

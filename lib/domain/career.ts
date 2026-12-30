@@ -3,7 +3,7 @@ import { ovs } from './engine';
 import { bestKey, compare, highKey, type BatFigures, type BowlFigures, type PlayerFigures } from './leaders';
 
 /** `rows` are label and text, ready for the page. Empty when there is nothing to show: then `none` is the text. */
-export interface CareerPart { title: string; none: string; rows: [string, string][] }
+export interface CareerPart { title: string; none?: string; rows: [string, string][] }
 export interface Career { matches: number; parts: CareerPart[] }
 
 /** "–" when there is nothing to divide by: 0 would be a wrong number. */
@@ -30,7 +30,7 @@ function bowling(all: BowlFigures[]): [string, string][] {
   return [
     ['Overs', ovs(balls)], ['Maidens', String(sum(all, (x) => x.m))], ['Runs', String(runs)], ['Wickets', String(wickets)],
     ['Best', `${best.w}/${best.r}`], ['Average', per(runs, wickets)], ['Economy', per(runs * 6, balls)], ['Strike rate', per(balls, wickets, 1)],
-    ['3 wickets', count(all, (x) => x.w >= 3 && x.w < 5)], ['5 wickets', count(all, (x) => x.w >= 5)],
+    ['3-wkt hauls', count(all, (x) => x.w >= 3 && x.w < 5)], ['5-wkt hauls', count(all, (x) => x.w >= 5)],
   ];
 }
 
@@ -44,8 +44,8 @@ export function career(playerId: string, matches: PlayerFigures[]): Career {
       { title: 'Batting', none: 'Has not batted yet.', rows: batting(mine((m) => m.bat)) },
       { title: 'Bowling', none: 'Has not bowled yet.', rows: bowling(mine((m) => m.bowl)) },
       {
-        title: 'Fielding', none: 'No match yet.',
-        rows: matches.length === 0 ? [] : [['Catches', String(sum(field, (x) => x.c))], ['Run outs', String(sum(field, (x) => x.ro))], ['Stumpings', String(sum(field, (x) => x.st))]],
+        title: 'Fielding',
+        rows: [['Catches', String(sum(field, (x) => x.c))], ['Run outs', String(sum(field, (x) => x.ro))], ['Stumpings', String(sum(field, (x) => x.st))]],
       },
     ],
   };

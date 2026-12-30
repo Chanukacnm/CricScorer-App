@@ -17,7 +17,7 @@ async function record(playerId: string) {
   const all = await loadCareer(playerId);
   if ('broken' in all) throw new Error('broken');
   const [bat, bowl, field] = all.parts.map((p) => new Map(p.rows));
-  return [all.matches, `${bat.get('Innings')} inn ${bat.get('Runs')} runs avg ${bat.get('Average')}`, `${bowl.get('Overs')} ov ${bowl.get('Best')}`, `${field.get('Catches')} c`];
+  return [all.matches, `${bat.get('Innings')} inn ${bat.get('Runs')} runs avg ${bat.get('Average')}`, bowl.size ? `${bowl.get('Overs')} ov ${bowl.get('Best')}` : 'no bowling', `${field.get('Catches')} c`];
 }
 
 async function league() {
@@ -34,7 +34,7 @@ describe('the career from the stored balls (AC-138)', () => {
     await play(l, bees, cats); // not their match
     await start(l, ants, cats); // in progress
     expect(await record(one)).toEqual([1, '1 inn 6 runs avg 6.00', '0.2 ov 0/7', '0 c']);
-    expect(await record(two)).toEqual([1, '1 inn 0 runs avg –', 'undefined ov undefined', '0 c']);
+    expect(await record(two)).toEqual([1, '1 inn 0 runs avg –', 'no bowling', '0 c']);
     expect((await record(l.players.get(bees)![0]))[0]).toBe(2);
     await undo(id);
     expect(await loadCareer(one)).toMatchObject({ matches: 0 });
@@ -55,7 +55,7 @@ describe('the career from the stored balls (AC-138)', () => {
     for (const p of [a1, a2]) await act(id, (s) => bringIn(s, p));
     await act(id, (s) => setBowler(s, b1));
     await act(id, run(4));
-    expect(await record(a2)).toEqual([2, '2 inn 0 runs avg –', 'undefined ov undefined', '1 c']);
+    expect(await record(a2)).toEqual([2, '2 inn 0 runs avg –', 'no bowling', '1 c']);
     expect(await record(a1)).toEqual([2, '2 inn 10 runs avg 10.00', '0.3 ov 1/0', '0 c']);
     expect(await loadCareer(extra)).toMatchObject({ matches: 1, parts: [{ rows: [] }, { rows: [] }, { rows: [['Catches', '0'], ['Run outs', '0'], ['Stumpings', '0']] }] });
   });
@@ -99,8 +99,11 @@ it('AC-139 (SR-36): names a finished match of the player that cannot be counted,
   await db.matches.put({ ...good, result: { kind: 'tie', text: 'Match tied' } });
   await refused('not the result of its balls');
   const saved = (await db.meta.get(`figures:${id}`))!, figures = saved.value as Figures;
-  await db.meta.put({ ...saved, value: { ...figures, players: { ...figures.players, bat: figures.players.bat.map((x) => ({ ...x, team: bees })) } } });
-  await refused('a team they did not play for');
+  const line = { id: one, team: bees, w: 0, r: 1, bl: 1, m: 0, c: 1, ro: 0, st: 0, b: 1, f: 0, s: 0, out: false };
+  for (const part of ['bat', 'bowl', 'field'] as const) {
+    await db.meta.put({ ...saved, value: { ...figures, players: { ...figures.players, [part]: [line] } } });
+    await refused('a team they did not play for');
+  }
   await db.meta.put(saved);
   expect(await loadCareer(one)).toMatchObject({ matches: 2 });
 });

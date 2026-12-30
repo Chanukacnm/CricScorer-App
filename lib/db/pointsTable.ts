@@ -63,7 +63,7 @@ export async function countMatches(matches: Match[], what: string, count: (m: Ma
   const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await inside(savedFigures(done));
   for (const [i, m] of done.entries()) {
     try {
-      await count(m, await inside(finishedMatch(m, saved[i])));
+      await inside(count(m, await inside(finishedMatch(m, saved[i]))));
     } catch (e) {
       if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
       console.error(`CricScorer: this match cannot be counted in the ${what}`, m.id, e);
@@ -77,14 +77,14 @@ export async function countMatches(matches: Match[], what: string, count: (m: Ma
 export async function loadPointsTable(tournamentId: string): Promise<PointsTable | null> {
   const db = getDb();
   return db.transaction('r', [db.tournaments, db.tournamentTeams, db.teams, db.players, db.matches, db.matchEvents, db.meta], async () => {
-    const found = await loadTournament(tournamentId);
+    const found = await inside(loadTournament(tournamentId));
     if (!found) return null;
     const done: FinishedMatch[][] = found.groups.map(() => []);
-    const broken = await countMatches(found.matches.filter((m) => m.stage !== 'knockout'), 'points table', (m, one) => {
+    const broken = await inside(countMatches(found.matches.filter((m) => m.stage !== 'knockout'), 'points table', (m, one) => {
       const group = (m.groupNo ?? 1) - 1;
       standings(found.groups[group], found.tournament, [one]); // refuses a wrong team, winner or innings while the match is known
       done[group].push(one);
-    });
+    }));
     return broken ? { broken } : { groups: found.groups.map((ids, i) => standings(ids, found.tournament, done[i])), finished: done.flat().length };
   });
 }

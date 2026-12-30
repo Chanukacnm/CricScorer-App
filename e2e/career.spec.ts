@@ -42,7 +42,7 @@ test('the player page shows the career record, offline too, and names a broken m
   await openPlayer(page, ANN);
   await expect(record(page)).toContainText('1 match');
   expect(await figures(page, 'Batting')).toEqual(['Innings 1', 'Not outs 0', 'Runs 10', 'Balls 3', 'Highest 10', 'Average 10.00', 'Strike rate 333.3', '50s 0', '100s 0', '4s 1', '6s 1', 'Ducks 0']);
-  expect(await figures(page, 'Bowling')).toEqual(['Overs 0.2', 'Maidens 0', 'Runs 11', 'Wickets 0', 'Best 0/11', 'Average –', 'Economy 33.00', 'Strike rate –', '3 wickets 0', '5 wickets 0']);
+  expect(await figures(page, 'Bowling')).toEqual(['Overs 0.2', 'Maidens 0', 'Runs 11', 'Wickets 0', 'Best 0/11', 'Average –', 'Economy 33.00', 'Strike rate –', '3-wkt hauls 0', '5-wkt hauls 0']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await record(page).locator('dt, dd').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent))).toEqual([]);
   await openPlayer(page, BEL);
