@@ -35,6 +35,7 @@ export default function OversView({ m }: { m: State }) {
                   <span className="num">Over {i + 1}<small>{o.bw != null ? c.W[o.bw].n : ''}</small></span>
                   <div className="chips">{o.b.map((e, j) => <Chip key={j} e={e} />)}</div>
                   <span className="num" style={{ textAlign: 'right' }}>{o.r}</span>
+                  {c.log.map((l, j) => l.e.note && o.b.includes(l.e) && <small key={j}>{l.ball} {l.e.note}</small>)}
                 </div>
               )) : <p className="note">No overs yet.</p>}
             </div>

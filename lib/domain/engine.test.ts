@@ -140,6 +140,11 @@ it('a free hit follows a no ball, and stays until a legal ball (AC-17)', () => {
   expect(g.inn.free).toBe(true);
   g.remove(undoEvents(g.events)); // the no ball
   expect(g.inn.free).toBe(false);
+  // A no ball that ends the innings gives no free hit to the next one.
+  const last = new Game(setup({}, 2));
+  last.add(bringIn(last.state, a(1))).add(bringIn(last.state, a(2))).add(setBowler(last.state, b(1)));
+  play(last, ball(0, 'nb', { type: 'run_out', playerOut: a(1) }));
+  expect(last.state.inn.map((i) => i.free)).toEqual([true, false]);
 });
 
 describe('stored events', () => {

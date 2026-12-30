@@ -76,7 +76,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   return (
     <>
       <h2>Score this ball</h2>
-      {inn.free && <p className="hint"><b>Free hit.</b> The batter can only be run out.</p>}
+      <div role="status">{inn.free && <p className="hint"><b>Free hit.</b> The batter can only be run out.</p>}</div>
       <p className="lbl">
         {c.W[inn.bw].n} to {c.B[inn.st].n}
         {s.x && <> · <b>{XN[s.x]}</b> selected, now tap the runs</>}

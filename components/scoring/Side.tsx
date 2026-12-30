@@ -58,7 +58,7 @@ export default function Side({ m }: { m: State }) {
               <span className="ov">{l.ball}</span>
               <span>
                 {l.bwn} to {l.btn}, {l.e.free && 'free hit, '}
-                <span className={l.e.w ? 'wk' : l.e.r >= 4 && !l.e.x ? 'hot' : ''}>
+                <span className={l.e.w ? 'wk' : l.e.boundary && !l.e.x ? 'hot' : ''}>
                   {l.e.w ? `OUT! ${l.outn} ${WICKET_NAMES[l.e.w.t].toLowerCase()}` : desc(l.e)}
                 </span>
                 {l.e.note && <small>{l.e.note}</small>}

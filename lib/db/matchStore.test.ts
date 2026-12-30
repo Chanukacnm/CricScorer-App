@@ -156,6 +156,14 @@ describe('AC-89: a refused save writes nothing', () => {
     await saveAction(id, now.version, { add: [out(row.seq + 2, 'run_out')] });
   });
 
+  it('refuses a new event with the id of another one: it would replace that ball (SR-24)', async () => {
+    const { id, was } = await open(), [row] = ball(id, was, 0).add;
+    const before = await rows();
+    await expect(saveAction(id, was.version, { add: [row, { ...row, seq: row.seq + 1 }] })).rejects.toThrow(/id of another event/);
+    await expect(saveAction(id, was.version, { add: [{ ...row, id: was.events[0].id }] })).rejects.toThrow(/id of another event/);
+    expect(await rows()).toEqual(before);
+  });
+
   it('keeps the note of a ball, and refuses one of more than 140 characters (AC-75)', async () => {
     const { id, was } = await open();
     const noted = (commentary: string) => ({ add: toRows(id, was.events, playBall(was.m, { runs: 1, extra: 'none', boundary: false, commentary })) });

@@ -32,6 +32,7 @@ test('free hit, a 4 that was run and a note, with the network off (AC-16, AC-17,
   await press(page, 'Bye');
   await expect(allRun(page)).toBeDisabled();
   await press(page, 'Bye');
+  await expect(allRun(page)).toBeEnabled();
 
   // A note with HTML characters is text. It is not cut, and it goes with one ball.
   await expect(freeHit(page)).toHaveCount(0);
@@ -72,6 +73,36 @@ test('free hit, a 4 that was run and a note, with the network off (AC-16, AC-17,
   await page.reload();
   await expect(freeHit(page)).toBeVisible();
   await expect(feed(page, 1).locator('small')).toHaveText(text);
+  // The Overs tab has every note, also of older overs and the first innings.
+  await page.getByRole('tab', { name: 'Overs' }).click();
+  await expect(page.locator('.orow > small')).toHaveText([`0.3 ${text}`]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('the switch and the note wait for the next ball, and Undo clears them (AC-16, AC-75)', async ({ page }) => {
+  await start(page);
+  await allRun(page).click();
+  await note(page).fill('Long chase');
+  const kept = async (on: string, text: string) => {
+    await expect(allRun(page)).toHaveAttribute('aria-pressed', on);
+    await expect(note(page)).toHaveValue(text);
+  };
+  await press(page, 'Change bowler');
+  await next(page, BOWL[0]);
+  await kept('true', 'Long chase');
+  await press(page, 'Swap strike');
+  await kept('true', 'Long chase');
+  for (const extra of ['Wide', 'Leg bye']) {
+    await press(page, extra);
+    await expect(allRun(page)).toBeDisabled();
+    await press(page, extra);
+  }
+  await run(page, 4);
+  await expect(feed(page, 0)).toHaveText('0.1Bea Keeper to Amy Two, 4 runsLong chase');
+  await allRun(page).click();
+  await note(page).fill('Not used');
+  await press(page, 'Undo');
+  await kept('false', '');
 });
 
 test('a note stops at 140 characters, and spaces alone are not stored (AC-75)', async ({ page }) => {

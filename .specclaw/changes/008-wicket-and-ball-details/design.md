@@ -13,3 +13,11 @@ The shared design is in `002-match-scoring-v2/design.md`. The stored form of a b
 - **For 009:** a penalty or a retired batter is not a ball, so it must not change `free`.
 - **For 005:** the server must run `refuseWicket` with `free` from its own replay.
 - **New dependencies:** none.
+
+## After the review
+
+- **A new event with a used id is refused at save** (security review). Before, it could replace a stored ball, and the free hit was then checked on other balls than the stored ones. The app never makes such a row; the sync of 005 could.
+- **Notes also show on the Overs tab.** Ball by ball has only the last 12 balls of the open innings, so older notes could not be read.
+- An all-run 4 is no longer bold like a FOUR, and a screen reader hears "Free hit".
+- New tests: Undo clears the switch and the note, Change bowler and Swap strike keep them, the switch is off for a wide and a leg bye, and a new innings has no free hit.
+- Left as it is: a failed save, or a ball scored in another tab, clears the typed note, as it already does for a chosen extra.

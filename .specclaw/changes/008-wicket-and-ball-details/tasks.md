@@ -18,7 +18,7 @@ One PR of about 250 changed lines (cap 400). Starts after: 023. On 2026-12-30 T3
   - Kind: backend
 
 - [x] `T40` — Free hit, boundary switch and note on the pad and in Ball by ball (AC-16, AC-17, AC-40, AC-58, AC-75)
-  - Files: components/scoring/Pad.tsx, components/scoring/Scorer.tsx, components/scoring/WicketPanel.tsx, components/scoring/NoteField.tsx, components/scoring/Side.tsx, app/globals.css, e2e/ball-details.spec.ts
+  - Files: components/scoring/Pad.tsx, components/scoring/Scorer.tsx, components/scoring/WicketPanel.tsx, components/scoring/NoteField.tsx, components/scoring/Side.tsx, components/scoring/OversView.tsx, app/globals.css, e2e/ball-details.spec.ts
   - Estimate: small
   - Kind: frontend
   - Depends: T73

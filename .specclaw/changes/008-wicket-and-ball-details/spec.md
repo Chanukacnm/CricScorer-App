@@ -25,7 +25,7 @@ NFR-1 (offline), NFR-3 (pure functions), NFR-4 (fail loud) and NFR-6 (accessibil
 
 - [ ] **AC-16 (pad part)** With "All run, no boundary" on, a 4 adds 4 runs and no four, and Ball by ball says "4 runs", not "FOUR" (unit + e2e).
 - [ ] **AC-17** After a no ball the next legal delivery is a free hit: the pad says so before the ball, and Ball by ball after it. On it only run out is offered (unit + e2e).
-- [ ] **AC-75** A note of up to 140 characters is saved with the ball, also with a wicket, and shown in Ball by ball as plain text. A longer note is refused by the input and at save (unit + e2e).
+- [ ] **AC-75** A note of up to 140 characters is saved with the ball, also with a wicket, and shown as plain text in Ball by ball (the last 12 balls) and under its over on the Overs tab. A longer note is refused by the input and at save (unit + e2e).
 
 **In every change**
 - [ ] **AC-40** All three work with the network off (Playwright offline test).

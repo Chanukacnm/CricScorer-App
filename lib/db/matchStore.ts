@@ -151,6 +151,9 @@ export async function saveAction(matchId: string, version: number, change: Chang
       rows.forEach((e, i) => {
         if (e.matchId !== matchId || e.seq !== from + i || e.deletedAt !== null) throw new MatchDataError(matchId, e.seq, 'is not the next event of this match');
       });
+      // A write with a used id would replace a stored ball, and the check below would look at other balls than the stored ones.
+      const ids = rows.map((e) => e.id);
+      if (new Set(ids).size !== ids.length || (await db.matchEvents.bulkGet(ids)).some((e) => e)) throw new MatchDataError(matchId, from, 'has the id of another event');
       for (const e of rows) await inside(put(db, 'matchEvents', e, 'upsert'));
       after = [...before, ...rows];
     }
