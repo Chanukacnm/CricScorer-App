@@ -1,10 +1,8 @@
-import { bowlerBlocked, bringIn, playBall, setBowler, swapStrike } from '@/lib/domain/actions';
-import { calc, liveEvents, ovs, resultText, WICKET_NAMES, XN, type Extra } from '@/lib/domain/engine';
-import type { Dismissal } from '@/lib/domain/types';
+import { bowlerBlocked, bringIn, setBowler, swapStrike } from '@/lib/domain/actions';
+import { calc, liveEvents, ovs, resultText, XN, type Extra } from '@/lib/domain/engine';
 import Link from 'next/link';
 import type { Actions, UI } from './Scorer';
-
-const TYPES: Dismissal[] = ['bowled', 'caught', 'lbw', 'run_out', 'stumped', 'hit_wicket'];
+import WicketPanel from './WicketPanel';
 
 interface Props { s: UI; pad: Actions; onCopy: () => void; copyMsg: string }
 
@@ -71,48 +69,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
     );
   }
 
-  if (s.wk) {
-    const wk = s.wk;
-    const types: Dismissal[] = s.x === 'wd' ? ['stumped', 'run_out', 'hit_wicket'] : s.x ? ['run_out'] : TYPES;
-    const t = types.includes(wk.t) ? wk.t : types[0];
-    const ro = t === 'run_out';
-    return (
-      <>
-        <h2>Wicket{s.x ? ` on a ${XN[s.x].toLowerCase()}` : ''}</h2>
-        <p className="lbl">How out</p>
-        <div className="opts">
-          {types.map(v => (
-            <button key={v} aria-pressed={t === v} onClick={() => pad.show({ wk: { ...wk, t: v } })}>{WICKET_NAMES[v]}</button>
-          ))}
-        </div>
-        {ro && (
-          <>
-            <p className="lbl">Who is out</p>
-            <div className="opts">
-              {(['st', 'ns'] as const).map(w => (
-                <button key={w} aria-pressed={wk.who === w} onClick={() => pad.show({ wk: { ...wk, who: w } })}>
-                  {c.B[w === 'st' ? inn.st! : inn.ns!].n}<small>{w === 'st' ? 'striker' : 'non-striker'}</small>
-                </button>
-              ))}
-            </div>
-            <p className="lbl">Runs completed before the run out</p>
-            <div className="opts">
-              {[0, 1, 2, 3].map(r => (
-                <button key={r} aria-pressed={wk.r === r} onClick={() => pad.show({ wk: { ...wk, r } })}>{r}</button>
-              ))}
-            </div>
-          </>
-        )}
-        <div className="tools">
-          <button className="btn red" onClick={() => pad.act(n => playBall(n, {
-            runs: ro ? wk.r : 0, extra: s.x ?? 'none', boundary: false,
-            wicket: { type: t, playerOut: c.B[ro && wk.who === 'ns' ? inn.ns! : inn.st!].id },
-          }))}>Confirm wicket</button>
-          <button onClick={() => pad.show({ wk: null })}>Cancel</button>
-        </div>
-      </>
-    );
-  }
+  if (s.wk) return <WicketPanel s={s} wk={s.wk} pad={pad} />;
 
   const byeMode = s.x === 'b' || s.x === 'lb';
   return (

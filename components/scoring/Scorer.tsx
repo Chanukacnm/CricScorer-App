@@ -13,7 +13,8 @@ import Scorecard from './Scorecard';
 import OversView from './OversView';
 
 export type Tab = 'live' | 'card' | 'overs';
-export interface WicketDraft { t: Dismissal; who: 'st' | 'ns'; r: number }
+/** `f` is the fielder: undefined is not chosen yet, null is "Not recorded". */
+export interface WicketDraft { t: Dismissal; who: 'st' | 'ns'; r: number; f?: string | null }
 /** `x`, `wk` and `pick` (choosing another bowler) prepare the next action. They are not stored. */
 interface Draft { x: Extra | null; wk: WicketDraft | null; pick: boolean }
 export interface UI extends Draft { m: State; events: MatchEvent[]; tab: Tab; err: string | null }

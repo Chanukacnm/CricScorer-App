@@ -17,7 +17,7 @@ One PR of about 200 changed lines (cap 400). Starts after: 020.
   - Estimate: small
   - Kind: backend
 
-- [ ] `T39` — Wicket panel with fielders and caught and bowled (AC-12, AC-13, AC-40, AC-58, AC-74, AC-136)
+- [x] `T39` — Wicket panel with fielders and caught and bowled (AC-12, AC-13, AC-40, AC-58, AC-74, AC-136)
   - Files: components/scoring/WicketPanel.tsx, components/scoring/Pad.tsx, components/scoring/Scorer.tsx, e2e/wicket.spec.ts
   - Estimate: small
   - Kind: frontend
