@@ -14,7 +14,7 @@
 | Tasks | - | - |
 | Build | - | - |
 | Verify | ✅ Passed | PASS |
-| PR | - | - |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/17 |
 
 ## Task Progress
 
