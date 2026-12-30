@@ -6,6 +6,8 @@
 
 ## Summary
 
+**Split on 2026-12-30:** see `split-plan.md`. 022 (fielders) comes first; filters and the last 10 innings move to 023. This list is written again before the build of 004.
+
 First plan, moved from 001. The first task needs change 003 to be merged and deployed. `/specclaw:plan` must split this list into smaller PRs before the build.
 
 ## Tasks
