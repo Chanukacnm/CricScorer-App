@@ -12,7 +12,7 @@ One PR of about 200 changed lines (cap 400). Starts after: 022.
 
 ### Wave 1
 
-- [ ] `T21` — Fours, maidens and fielding in the figures of a match, and the career figures (AC-31, AC-137)
+- [x] `T21` — Fours, maidens and fielding in the figures of a match, and the career figures (AC-31, AC-137)
   - Files: lib/domain/career.ts, lib/domain/career.test.ts, lib/domain/leaders.ts, lib/domain/leaders.test.ts
   - Estimate: medium
   - Kind: backend
