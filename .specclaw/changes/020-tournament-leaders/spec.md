@@ -2,7 +2,7 @@
 
 **Change:** 020-tournament-leaders
 **Created:** 2026-12-30
-**Status:** Approved
+**Status:** Verified
 
 ## Overview
 

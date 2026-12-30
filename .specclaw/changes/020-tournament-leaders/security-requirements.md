@@ -12,6 +12,6 @@
 
 - **SR-35** The lists come only from the stored balls of finished matches. Saved figures are used only when their version, the `rev` and the result agree with the match. When one finished match is broken (no result, another result than its balls, a team that is not in the tournament, a missing player), there are no lists and the page names the match. (Integrity)
 
-**For 005:** `figures:*` rows stay on the device. The server never accepts them, and they are deleted when a match is pulled.
+**For 005:** `figures:*` rows stay on the device. The server never accepts them, and they are deleted when a match or any of its events is pulled.
 
 Still in force here: SR-16 (names show as text), SR-31 (a broken match gives no table).

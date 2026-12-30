@@ -60,5 +60,25 @@ All are really fixed.
 
 1. `keepFigures` skips a broken match only for `MatchDataError` (`pointsTable.ts:42`). A damaged event that gives another error (for example a ball with no payload) stops the storing of the later matches. The tables still name the broken match, and the figures stay correct; the page is only slower. Read from the code, not run. No test covers it.
 2. No test fails if the page stops calling `keepFigures` (`hooks.ts`, `tournament/page.tsx`). The function itself is tested.
-3. NFR-2 (under 500 ms for 32 teams) was not measured for the leaders. It is not one of the criteria of this change.
+3. NFR-2 (under 500 ms for 32 teams): the dispatcher measured it, see the last bullet of `design.md` (32 teams, 496 matches, desktop Chrome). Later visits take about 0.5 s with page load. The first visit after this update takes about 7 s, once. I did not repeat the measurement. It is not one of the criteria of this change.
 4. `security-requirements.md` says for 005 that figures are deleted when a match is pulled. `design.md` also says when an event is pulled. Use `design.md`.
+
+## Second check
+
+**Commit:** f8a0bd2 ("read all saved figures in one go")
+**Result:** PASS. The behaviour is the same.
+
+- `countMatches` filters the finished matches first, with the same rule, and reads their figures from that list. So index `i` of the figures belongs to match `i`.
+- A missing row gives `undefined`, and the balls are replayed. A row with an old version, `rev` or result is still refused by `isCurrent`.
+- Both callers of `countMatches` have `meta` in their transaction.
+- Live queries: a temporary test (not kept) showed that the points table and the leaders load again when a missing row is added and when a row changes.
+- `lib/db/leaders.ts`: with no new player ids, the empty read is skipped. The result is the same.
+- `lib/db/leaders.test.ts`, `pointsTable.test.ts`, `groups.test.ts`: 22 of 22 passed.
+
+I did not run the build, the whole test suite or the browser tests on this commit. The totals above are for cb6268e. Line numbers of `pointsTable.ts` above are also for cb6268e.
+
+## After the verify
+
+- Final full run on f8a0bd2: 385 of 385 unit tests, build and `npm run check` OK, 64 of 64 browser tests at 375 px and 64 of 64 at 1280 px. After it only documents changed.
+- Gap 4 closed: `security-requirements.md` now also names pulled events.
+- Gaps 1 and 2 accepted: a broken match hides the tables anyway, and without `keepFigures` the page is slower but correct.
