@@ -1,30 +1,31 @@
-# Proposal: Player stats and career records
+# Proposal: Player career record
 
 **Created:** 2026-12-24
-**Status:** ✅ Approved
+**Status:** ✅ Approved (2026-12-20 as part of 001; the split on 2026-12-30, see `split-plan.md`; the user said "Start career table" on 2026-12-30)
 
 ## Problem
 
-Every ball is stored, but a player has no career record on the player page.
+Every ball is stored, but the player page has no career record.
 
 ## Proposed Solution
 
-Milestone M4 of the platform plan. It is item 7 of "Proposed Solution" in `001-full-cricket-platform/proposal.md`, with no change in features. The requirements and criteria are in `spec.md`.
+The player page shows a career record: batting, bowling and fielding, from all finished matches on this device.
 
 ## Scope
 
 ### In Scope
-- FR-23 Player career stats across all completed matches
-- FR-24 Filters
-- FR-25 Player page shows the career table and the last 10 innings with batting and bowling figures
+- FR-23 Career figures over all finished matches
 
 ### Out of Scope
-- The other milestones, and everything listed as out of scope in 001.
+- FR-24 filters and FR-25 last 10 innings (023)
+- Matches that stopped early (010) and super overs (011)
 
 ## Impact
 
-- **Size:** architectural
-- **Depends on:** change 003 merged, deployed and checked on the live site.
-- **Pull requests:** planned as smaller PRs, so each one stays near the 400-line cap. `/specclaw:plan` must split the task list for this before the build.
+- **Size:** bounded
+- **Estimated production lines:** about 200 (cap 400)
+- **Depends on:** 020, 022
 
-**Decisions:** approved by the user on 2026-12-20 as part of 001. On 2026-12-24 the user chose to split 001 into one change per milestone. The decisions in the 001 proposal still apply.
+## Open Questions
+
+None.

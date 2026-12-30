@@ -117,6 +117,13 @@ export async function openDb(): Promise<CricScorerDB> {
   return db;
 }
 
+/**
+ * Await one of our own async functions inside a transaction through this. Dexie finds the open transaction
+ * by a mark that a plain `await` can lose while other reads run on the page. Then the next read is outside
+ * the transaction, and it fails with "Transaction committed too early".
+ */
+export const inside = <T>(step: T | Promise<T>): Promise<T> => Dexie.Promise.resolve(step) as unknown as Promise<T>;
+
 /** Closes the connection. The next getDb() opens a fresh one (used to simulate a reload). */
 export function closeDb(): void {
   instance?.close();

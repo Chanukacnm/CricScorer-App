@@ -382,6 +382,8 @@ export interface MatchFilter {
   status?: MatchStatus;
   tournamentId?: string;
   teamId?: string;
+  /** In the playing XI. */
+  playerId?: string;
 }
 
 /** Active matches, newest start first (matches with no start time last). */
@@ -392,7 +394,8 @@ export async function listMatches(filter: MatchFilter = {}): Promise<Match[]> {
       (m) =>
         (filter.status === undefined || m.status === filter.status) &&
         (filter.tournamentId === undefined || m.tournamentId === filter.tournamentId) &&
-        (filter.teamId === undefined || m.teamA === filter.teamId || m.teamB === filter.teamId),
+        (filter.teamId === undefined || m.teamA === filter.teamId || m.teamB === filter.teamId) &&
+        (filter.playerId === undefined || m.xiA.includes(filter.playerId) || m.xiB.includes(filter.playerId)),
     )
     .sort((a, b) => (b.startsAt ?? '').localeCompare(a.startsAt ?? '') || b.createdAt.localeCompare(a.createdAt));
 }

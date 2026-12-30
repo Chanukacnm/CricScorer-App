@@ -14,7 +14,7 @@ import { archive } from '@/lib/db/repo';
 
 function TournamentPage() {
   const router = useRouter();
-  const id = useSearchParams().get('id'), data = useTournament(id), kept = useFiguresKept(id);
+  const id = useSearchParams().get('id'), data = useTournament(id), kept = useFiguresKept('tournamentId', id);
   const [mode, setMode] = useState<'view' | 'edit' | 'archive'>('view');
   const [error, setError] = useState('');
 

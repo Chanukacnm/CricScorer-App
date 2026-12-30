@@ -3,7 +3,7 @@ import { MatchDataError } from '../domain/engine';
 import { leaders, type LeaderList, type PlayerFigures, type Top } from '../domain/leaders';
 import type { Match, Player } from '../domain/types';
 import { countMatches } from './pointsTable';
-import { getDb } from './schema';
+import { getDb, inside } from './schema';
 import { loadTournament } from './tournaments';
 
 /** `finished` counts the matches that were played. `broken` is a finished match that cannot be counted. Then there are no lists: they would be wrong. */
@@ -13,10 +13,10 @@ export type Leaders = { lists: Record<LeaderList, Top>; people: Map<string, Play
 export async function loadLeaders(tournamentId: string): Promise<Leaders | null> {
   const db = getDb();
   return db.transaction('r', [db.tournaments, db.tournamentTeams, db.teams, db.players, db.matches, db.matchEvents, db.meta], async () => {
-    const found = await loadTournament(tournamentId);
+    const found = await inside(loadTournament(tournamentId));
     if (!found) return null;
     const people = new Map<string, Player>(), done: PlayerFigures[] = [];
-    const broken = await countMatches(found.matches, 'leaders', async (m, { players }) => {
+    const broken = await inside(countMatches(found.matches, 'leaders', async (m, { players }) => {
       const stranger = [m.teamA, m.teamB].find((id) => !found.teams.some((t) => t.id === id));
       if (stranger) throw new MatchDataError(m.id, null, `team ${stranger} is not in the tournament`);
       const all = [...players.bat, ...players.bowl];
@@ -27,7 +27,7 @@ export async function loadLeaders(tournamentId: string): Promise<Leaders | null>
         people.set(p.id, p);
       });
       if (all.length > 0) done.push(players); // a walk-over has none
-    });
+    }));
     return broken ? { broken } : { lists: leaders(done, (id) => people.get(id)!.fullName), people, finished: done.length };
   });
 }

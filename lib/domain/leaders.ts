@@ -1,19 +1,34 @@
 // The best players of a tournament. Pure.
 import { calc, ovs, pl, rate, type State } from './engine';
 
-/** One batter in one innings. `r` runs, `b` balls, `s` sixes. */
-export interface BatFigures { id: string; team: string; r: number; b: number; s: number; out: boolean }
-/** One bowler in one innings. `w` wickets, `r` runs given, `bl` legal balls. */
-export interface BowlFigures { id: string; team: string; w: number; r: number; bl: number }
-export interface PlayerFigures { bat: BatFigures[]; bowl: BowlFigures[] }
+/** One batter in one innings. `r` runs, `b` balls, `f` fours, `s` sixes. */
+export interface BatFigures { id: string; team: string; r: number; b: number; f: number; s: number; out: boolean }
+/** One bowler in one innings. `w` wickets, `r` runs given, `bl` legal balls, `m` maidens. */
+export interface BowlFigures { id: string; team: string; w: number; r: number; bl: number; m: number }
+/** One fielder in one innings. `c` catches, `ro` run outs, `st` stumpings. */
+export interface FieldFigures { id: string; team: string; c: number; ro: number; st: number }
+export interface PlayerFigures { bat: BatFigures[]; bowl: BowlFigures[]; field: FieldFigures[] }
 
-/** What the lists need from the balls of a match: the same figures as on its scorecard. */
+/** What a ball with a wicket counts for its fielder. Caught and bowled is a catch of the bowler. */
+const FIELD = { caught: 'c', caught_and_bowled: 'c', run_out: 'ro', stumped: 'st' } as const;
+
+/** What the lists and the career need from the balls of a match: the same figures as on its scorecard. */
 export function playerFigures(s: State): PlayerFigures {
-  const all: PlayerFigures = { bat: [], bowl: [] };
+  const all: PlayerFigures = { bat: [], bowl: [], field: [] };
   s.inn.forEach((inn, k) => {
     const { B, W } = calc(s, k), { teams } = s.cfg;
-    for (const x of B) if (x.in) all.bat.push({ id: x.id, team: teams[inn.bat].id, r: x.r, b: x.b, s: x.s, out: x.out !== null });
-    for (const x of W) if (x.bl || x.r) all.bowl.push({ id: x.id, team: teams[inn.bowl].id, w: x.w, r: x.r, bl: x.bl });
+    for (const x of B) if (x.in) all.bat.push({ id: x.id, team: teams[inn.bat].id, r: x.r, b: x.b, f: x.f, s: x.s, out: x.out !== null });
+    for (const x of W) if (x.bl || x.r) all.bowl.push({ id: x.id, team: teams[inn.bowl].id, w: x.w, r: x.r, bl: x.bl, m: x.m });
+    const field = new Map<number, FieldFigures>();
+    for (const { w, bw } of inn.ev) {
+      if (!w || !(w.t in FIELD)) continue;
+      const who = w.t === 'caught_and_bowled' ? bw : w.fielder;
+      if (who === null) continue; // not recorded: nobody gets it
+      const x = field.get(who) ?? { id: teams[inn.bowl].xi[who].id, team: teams[inn.bowl].id, c: 0, ro: 0, st: 0 };
+      x[FIELD[w.t as keyof typeof FIELD]]++;
+      field.set(who, x);
+    }
+    all.field.push(...field.values());
   });
   return all;
 }
@@ -25,10 +40,10 @@ interface Line {
 }
 /** Bigger is better, compared from left to right. Null: not in the list. */
 type Key = number[] | null;
-const highKey = (x: BatFigures | null): Key => (x && x.r > 0 ? [x.r, x.out ? 0 : 1, -x.b] : null);
-const bestKey = (x: BowlFigures | null): Key => (x && x.w > 0 ? [x.w, -x.r, -x.bl] : null);
+export const highKey = (x: BatFigures) => [x.r, x.out ? 0 : 1, -x.b];
+export const bestKey = (x: BowlFigures) => [x.w, -x.r, -x.bl];
 /** Below 0 when x is better. */
-const compare = (x: Key, y: Key): number => {
+export const compare = (x: Key, y: Key): number => {
   if (!x || !y) return x ? -1 : y ? 1 : 0;
   const i = x.findIndex((n, k) => n !== y[k]);
   return i < 0 ? 0 : y[i] - x[i];
@@ -40,8 +55,8 @@ export const MIN_BALLS = 30, MIN_BOWLED = 36, TOP = 5;
 export const LEADER_LISTS = {
   runs: { title: 'Most runs', none: 'Nobody has scored a run yet.', key: (x: Line): Key => (x.runs > 0 ? [x.runs, -x.faced] : null), text: (x: Line) => `${x.runs} (${pl(x.faced, 'ball')})` },
   wickets: { title: 'Most wickets', none: 'Nobody has taken a wicket yet.', key: (x: Line): Key => (x.wickets > 0 ? [x.wickets, -x.given] : null), text: (x: Line) => `${x.wickets} (${pl(x.given, 'run')})` },
-  high: { title: 'Highest score', none: 'Nobody has scored a run yet.', key: (x: Line) => highKey(x.high), text: ({ high }: Line) => `${high!.r}${high!.out ? '' : '*'} (${pl(high!.b, 'ball')})` },
-  best: { title: 'Best bowling', none: 'Nobody has taken a wicket yet.', key: (x: Line) => bestKey(x.best), text: ({ best }: Line) => `${best!.w}/${best!.r} (${ovs(best!.bl)} ov)` },
+  high: { title: 'Highest score', none: 'Nobody has scored a run yet.', key: ({ high }: Line): Key => (high && high.r > 0 ? highKey(high) : null), text: ({ high }: Line) => `${high!.r}${high!.out ? '' : '*'} (${pl(high!.b, 'ball')})` },
+  best: { title: 'Best bowling', none: 'Nobody has taken a wicket yet.', key: ({ best }: Line): Key => (best && best.w > 0 ? bestKey(best) : null), text: ({ best }: Line) => `${best!.w}/${best!.r} (${ovs(best!.bl)} ov)` },
   sixes: { title: 'Most sixes', none: 'Nobody has hit a six yet.', key: (x: Line): Key => (x.sixes > 0 ? [x.sixes, -x.faced] : null), text: (x: Line) => `${x.sixes} (${pl(x.faced, 'ball')})` },
   strike: { title: 'Best strike rate', none: `Nobody has faced ${MIN_BALLS} balls yet.`, key: (x: Line): Key => (x.faced >= MIN_BALLS ? [x.runs / x.faced, x.runs] : null), text: (x: Line) => `${((x.runs * 100) / x.faced).toFixed(1)} (${x.runs} off ${x.faced})` },
   economy: { title: 'Best economy', none: `Nobody has bowled ${MIN_BOWLED / 6} overs yet.`, key: (x: Line): Key => (x.bowled >= MIN_BOWLED ? [-x.given / x.bowled, x.wickets] : null), text: (x: Line) => `${rate(x.given, x.bowled)} (${pl(x.given, 'run')}, ${ovs(x.bowled)} ov)` },
@@ -65,12 +80,12 @@ function addUp(matches: PlayerFigures[]): Line[] {
     for (const f of m.bat) {
       const x = of(f);
       x.runs += f.r; x.faced += f.b; x.sixes += f.s;
-      if (compare(highKey(f), highKey(x.high)) < 0) x.high = f;
+      if (!x.high || compare(highKey(f), highKey(x.high)) < 0) x.high = f;
     }
     for (const f of m.bowl) {
       const x = of(f);
       x.wickets += f.w; x.given += f.r; x.bowled += f.bl;
-      if (compare(bestKey(f), bestKey(x.best)) < 0) x.best = f;
+      if (!x.best || compare(bestKey(f), bestKey(x.best)) < 0) x.best = f;
     }
   }
   return [...lines.values()];

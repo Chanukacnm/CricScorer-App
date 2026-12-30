@@ -67,7 +67,7 @@ describe('the leaders from the stored balls (AC-133)', () => {
     await db.meta.put({ key, value: { ...before, v: 1 } });
     expect(await loadLeaders(l.cup)).toEqual(all);
     // Figures of another state of the match are not used.
-    const wrong = { ...(value as Figures), players: { bat: [], bowl: [] } };
+    const wrong = { ...(value as Figures), players: { bat: [], bowl: [], field: [] } };
     for (const old of [{ rev: 1 }, { result: { kind: 'tie', text: 'Match tied' } }]) {
       await db.meta.put({ key, value: { ...wrong, ...old } });
       expect(await loadLeaders(l.cup), Object.keys(old)[0]).toEqual(all);
@@ -85,11 +85,11 @@ describe('the leaders from the stored balls (AC-133)', () => {
     await db.meta.put({ key: `figures:${two}`, value: { ...(rows[1]!.value as Figures), v: FIGURES_VERSION - 1 } });
     await db.meta.delete(`figures:${bad}`);
     await db.matches.update(bad, { result: { kind: 'tie', text: 'Match tied' } });
-    await keepFigures(l.cup);
+    await keepFigures({ tournamentId: l.cup });
     expect(await db.meta.bulkGet([one, two].map((id) => `figures:${id}`))).toEqual(rows);
     expect(await db.meta.get(`figures:${bad}`)).toBeUndefined();
     const put = vi.spyOn(db.meta, 'put');
-    await keepFigures(l.cup);
+    await keepFigures({ tournamentId: l.cup });
     expect(put).not.toHaveBeenCalled();
   });
 

@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Career from '@/components/players/Career';
 import PlayerForm from '@/components/players/PlayerForm';
 import { usePlayer, usePlayerTeams } from '@/lib/db/hooks';
 import { archive } from '@/lib/db/repo';
@@ -48,6 +49,7 @@ function PlayerPage() {
           Player saved.
         </p>
       )}
+      <Career playerId={player.id} />
       <PlayerForm key={player.rev} player={player} onSaved={() => setSaved(true)} />
       <div style={{ margin: '16px 0' }}>
         {error && (
@@ -82,7 +84,6 @@ function PlayerPage() {
           ))}
         </ul>
       </section>
-      {/* M4: career stats and last 10 innings (FR-23 to FR-25) go here. No numbers until the stats module exists. */}
     </>
   );
 }

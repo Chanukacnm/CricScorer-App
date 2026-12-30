@@ -65,7 +65,9 @@ test('the lists of a knockout, and a broken match is named (AC-134, SR-35)', asy
   const cup = page.url();
   await press(page, 'Make the draw');
   await page.getByRole('link', { name: 'Set up match 1' }).click();
-  const teams = (await page.getByText('The draw sets the teams.').innerText()).split('. The draw')[0].split(' v ') as [string, string];
+  const drawn = page.getByText('The draw sets the teams.');
+  for (const name of ['Red Lions', LONG]) await expect(drawn).toContainText(name); // until they are loaded it says "Team 1 v Team 2"
+  const teams = (await drawn.innerText()).split('. The draw')[0].split(' v ') as [string, string];
   const id = await playOpen(page, teams);
   await page.goto(cup);
   await expect(part(page).getByRole('table')).toBeVisible();

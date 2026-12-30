@@ -1,41 +1,49 @@
-# Spec: Player stats and career records
+# Spec: Player career record
 
 **Change:** 004-player-stats
-**Created:** 2026-12-24
-**Status:** 🟡 Draft, moved from 001. Run `/specclaw:plan` before the build.
+**Created:** 2026-12-24, rewritten 2026-12-30 after the split
+**Status:** Verified
 
 ## Overview
 
-Milestone M4. The overview and assumptions in `001-full-cricket-platform/spec.md` apply. FR, AC, SR and task numbers are the same as in the first plan, so old reports stay correct.
+The player page shows the career record of the player. Filters and the last 10 innings come with 023 (`split-plan.md`). The assumptions in `001-full-cricket-platform/spec.md` apply.
 
 ## Requirements
 
 ### Functional Requirements
 
 - **FR-23** Player career stats across all completed matches: matches, innings, not outs, runs, balls, highest score, average, strike rate, 50s, 100s, 4s, 6s, ducks; overs, maidens, runs conceded, wickets, best figures, bowling average, economy, strike rate, 3-wicket and 5-wicket hauls; catches, run outs, stumpings.
-- **FR-24** Filters: all matches, one tournament, one team, one ball type.
-- **FR-25** Player page shows the career table and the last 10 innings with batting and bowling figures.
+- **FR-43** How they are counted:
+  - A match counts when it was won or tied and the player was in the playing XI, also when they did not bat or bowl. A walk-over and a match in progress do not count. Matches outside a tournament count.
+  - An innings counts when the batter came to the crease, also without a ball.
+  - An innings of 100 or more is a hundred only; 5 wickets or more is a 5-wicket haul only (the 3-wicket hauls are 3 or 4 wickets).
+  - A duck is out for 0. Highest score: runs, then not out. Best bowling: more wickets, then fewer runs.
+  - Caught and bowled is a catch of the bowler. A wicket without a stored fielder counts for nobody, and the page says so.
+  - A number that cannot be worked out (average without a dismissal, bowling average without a wicket, strike rate without a ball) is "–", never 0.
 
 ### Non-Functional Requirements
-- **NFR-1 Offline:** after one online visit, every route opens and every M1–M4 feature works with the network off, including after a browser restart. Verified by an automated offline test.
-- **NFR-2 Performance:** scoring a ball updates the screen in under 100 ms on a mid-range phone for a 50-over match (≈ 700 events). Points table and stats for a 32-team tournament compute in under 500 ms.
-- **NFR-3 Correctness:** scoring, NRR, fixture generation and stats are pure TypeScript functions in `lib/` with unit tests; no number shown to the user is computed anywhere else.
-- **NFR-4 Fail loud:** a missing field needed for a score, result or stat throws a named error and shows an error banner. No silent defaults for runs, wickets, overs, points or results.
-- **NFR-5 Data safety:** no data loss across app updates: IndexedDB schema versions migrate forward; the old `localStorage` match is kept until its move succeeds.
-- **NFR-6 Accessibility:** 44 px touch targets, visible focus, labels on all inputs, works at 360 px width and in light and dark mode.
-- **NFR-7 Security:** see `security-requirements.md` in 005-online-sync. The SRs that apply to this change are acceptance criteria below.
-- **NFR-8 Hosting:** Next.js on Vercel. Pages stay static (prerendered) so they work offline. Sign-in, sign-out, sync and invites go through Next.js route handlers under `app/api/` that read the user's session from `httpOnly` cookies (`@supabase/ssr`) and act as that user, so Row Level Security applies to every query. The app needs no Supabase service-role key at all. Public live pages call a share-id database function with the anon key.
+
+NFR-1 (offline), NFR-2 (fast), NFR-3 (pure functions), NFR-4 (fail loud) and NFR-6 (accessibility) of 001 apply.
 
 ## Acceptance Criteria
 
 - [ ] **AC-31** Career stats for a seeded set of 5 matches match a hand-checked table for every FR-23 column, including not outs, ducks and best figures tie-break (more wickets, then fewer runs) (unit).
-- [ ] **AC-32** Filters by tournament, team and ball type change the numbers as expected (unit).
-- [ ] **AC-33** Player page shows the career table and the last 10 innings (e2e).
-- [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
+- [ ] **AC-137** Fours, maidens, catches, run outs and stumpings of a match go to the right player; caught and bowled goes to the bowler, and a wicket without a fielder to nobody (unit).
+- [ ] **AC-138** Only finished matches with the player in the XI count, in and outside a tournament. Undo of the last ball takes the match out. A walk-over does not count. Figures saved by an older version are replayed once (unit).
+- [ ] **AC-33 (record part)** The player page shows the career record after a finished match, and says so when there is none (e2e).
+
+**In every change**
+- [ ] **AC-40** The record shows with the network off (Playwright offline test).
 - [ ] **AC-41** `npm test`, `npm run typecheck` and `npm run build` pass; Playwright e2e passes on Chromium at 375 px and 1280 px.
-- [ ] **AC-42** Before the first task of this change starts, M3 (change 003) is deployed to Vercel production and its main flow is checked on the live URL.
-- [ ] **AC-58 (SR-16)** A grep check finds no `dangerouslySetInnerHTML` in `app/`, `components/` or `lib/`; a team named `<img src=x onerror=alert(1)>` renders as text (e2e).
-- [ ] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
+- [ ] **AC-42** 022 is deployed to Vercel production and checked on the live URL before the first task starts.
+- [ ] **AC-58 (SR-16)** Names show as text; no `dangerouslySetInnerHTML`. No sideways scroll at 375 px (e2e).
+- [ ] **AC-62 (SR-20)** No new dependency; no key-shaped strings under `.specclaw/changes/`.
+
+**Security**
+- [ ] **AC-139 (SR-36)** A finished match of the player that cannot be counted gives no record, and the page names the match (unit + e2e). Details: `security-requirements.md`.
 
 ## Edge Cases
-- A player with no completed match: the page says so and shows no made-up numbers.
+- No finished match: the page says so and shows no numbers.
+- A player who has not batted, or not bowled: that part says so.
+- A player who played for two teams: all matches count.
+- Only wides bowled: no legal ball, so no economy.

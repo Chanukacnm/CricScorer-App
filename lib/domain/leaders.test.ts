@@ -5,9 +5,9 @@ import { bringIn, playBall, setBowler, type BallInput } from './actions';
 import { calc } from './engine';
 import { leaders, playerFigures, type BatFigures, type BowlFigures, type LeaderList, type PlayerFigures } from './leaders';
 
-const bat = (id: string, r: number, balls: number, s = 0, out = true, team = 'X'): BatFigures => ({ id, team, r, b: balls, s, out });
-const bowl = (id: string, w: number, r: number, bl: number, team = 'Y'): BowlFigures => ({ id, team, w, r, bl });
-const match = (batters: BatFigures[], bowlers: BowlFigures[] = []): PlayerFigures => ({ bat: batters, bowl: bowlers });
+const bat = (id: string, r: number, balls: number, s = 0, out = true, team = 'X'): BatFigures => ({ id, team, r, b: balls, f: 0, s, out });
+const bowl = (id: string, w: number, r: number, bl: number, team = 'Y'): BowlFigures => ({ id, team, w, r, bl, m: 0 });
+const match = (batters: BatFigures[], bowlers: BowlFigures[] = []): PlayerFigures => ({ bat: batters, bowl: bowlers, field: [] });
 const lists = (...m: PlayerFigures[]) => leaders(m, (id) => id);
 const show = (list: LeaderList, ...m: PlayerFigures[]) => lists(...m)[list].rows.map((r) => `${r.place} ${r.id} ${r.text}`);
 
@@ -78,11 +78,11 @@ describe('AC-132: the figures of a match are those of its scorecard', () => {
     g.add(bringIn(g.state, a(3)));
     const { bat: batters, bowl: bowlers } = playerFigures(g.state), A = uuid(2), B = uuid(3);
     expect(batters.slice(0, 2)).toEqual([
-      { id: a(1), team: A, r: 13, b: 5, s: 1, out: false },
-      { id: a(2), team: A, r: 0, b: 0, s: 0, out: true },
+      { id: a(1), team: A, r: 13, b: 5, f: 0, s: 1, out: false },
+      { id: a(2), team: A, r: 0, b: 0, f: 0, s: 0, out: true },
     ]);
     expect(batters.find((x) => x.id === a(4))).toBeUndefined(); // did not bat
-    expect(bowlers).toEqual([{ id: b(1), team: B, w: 0, r: 15, bl: 4 }]); // 1 + 7 + 6 + 1
+    expect(bowlers).toEqual([{ id: b(1), team: B, w: 0, r: 15, bl: 4, m: 0 }]); // 1 + 7 + 6 + 1
     const c = calc(g.state, 0);
     expect([c.B[0].r, c.B[0].b, c.W[0].r, c.W[0].bl]).toEqual([13, 5, 15, 4]);
   });

@@ -5,8 +5,8 @@ import type { PlayerFigures } from '../domain/leaders';
 import { standings, type FinishedMatch, type Standing } from '../domain/standings';
 import type { Match, MatchResult } from '../domain/types';
 import { FIGURES_VERSION, figuresKey, figuresOf, readEvents, readState, type Figures } from './matchStore';
-import { listMatches } from './repo';
-import { getDb } from './schema';
+import { listMatches, type MatchFilter } from './repo';
+import { getDb, inside } from './schema';
 import { loadTournament } from './tournaments';
 
 /** `groups` has a table for each group; a league is one group. `broken` is a finished match that cannot be counted. Then there is no table: it would be wrong. */
@@ -21,10 +21,10 @@ export type CountedMatch = FinishedMatch & { players: PlayerFigures };
 
 /** Any later change of the match, such as Undo, gives it a new rev. Then its balls are replayed. */
 const isCurrent = (f: Figures | undefined, m: Match, result: MatchResult) => f?.v === FIGURES_VERSION && f.rev === m.rev && sameResult(f.result, result);
-const played = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
+export const isPlayed = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
 
 async function replayed(match: Match, result: MatchResult) {
-  const s = await readState(match, await readEvents(match.id));
+  const s = await inside(readState(match, await inside(readEvents(match.id))));
   if (!sameResult(s.result, result)) throw new MatchDataError(match.id, null, 'the stored result is not the result of its balls');
   return figuresOf(s);
 }
@@ -34,15 +34,15 @@ const savedFigures = async (matches: Match[]) =>
   (await getDb().meta.bulkGet(matches.map((m) => figuresKey(m.id)))).map((row) => row?.value as Figures | undefined);
 
 /** Stores the figures of finished matches that have none, or old ones, once. Replaying a big league at each visit takes seconds. */
-export async function keepFigures(tournamentId: string): Promise<void> {
-  const db = getDb(), matches = (await listMatches({ tournamentId })).filter((m) => played(m.result));
+export async function keepFigures(filter: MatchFilter): Promise<void> {
+  const db = getDb(), matches = (await listMatches(filter)).filter((m) => isPlayed(m.result));
   const saved = await savedFigures(matches);
   for (const { id } of matches.filter((m, i) => !isCurrent(saved[i], m, m.result!))) {
     // One short transaction for each match, so that scoring in another tab does not wait.
     await db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.meta], async () => {
       const m = await db.matches.get(id);
-      if (!m?.result || !played(m.result)) return;
-      await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await replayed(m, m.result)) } satisfies Figures });
+      if (!m?.result || !isPlayed(m.result)) return;
+      await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await inside(replayed(m, m.result))) } satisfies Figures });
     }).catch((e) => { if (!(e instanceof MatchDataError)) throw e; }); // the tables name a broken match
   }
 }
@@ -50,20 +50,20 @@ export async function keepFigures(tournamentId: string): Promise<void> {
 async function finishedMatch(match: Match, saved: Figures | undefined): Promise<CountedMatch> {
   const { teamA, teamB, result } = match;
   if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
-  if (!played(result)) {
+  if (!isPlayed(result)) {
     if (liveEvents(await readEvents(match.id)).some((e) => e.kind === 'ball')) throw new MatchDataError(match.id, null, `has balls, but its result is '${result.kind}'`);
-    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [] } };
+    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [], field: [] } };
   }
   if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players };
-  return { teamA, teamB, result, ...(await replayed(match, result)) };
+  return { teamA, teamB, result, ...(await inside(replayed(match, result))) };
 }
 
 /** Counts the finished matches one by one. Returns the first one that cannot be counted, or null. */
 export async function countMatches(matches: Match[], what: string, count: (m: Match, one: CountedMatch) => unknown): Promise<Match | null> {
-  const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await savedFigures(done);
+  const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await inside(savedFigures(done));
   for (const [i, m] of done.entries()) {
     try {
-      await count(m, await finishedMatch(m, saved[i]));
+      await inside(count(m, await inside(finishedMatch(m, saved[i]))));
     } catch (e) {
       if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
       console.error(`CricScorer: this match cannot be counted in the ${what}`, m.id, e);
@@ -77,14 +77,14 @@ export async function countMatches(matches: Match[], what: string, count: (m: Ma
 export async function loadPointsTable(tournamentId: string): Promise<PointsTable | null> {
   const db = getDb();
   return db.transaction('r', [db.tournaments, db.tournamentTeams, db.teams, db.players, db.matches, db.matchEvents, db.meta], async () => {
-    const found = await loadTournament(tournamentId);
+    const found = await inside(loadTournament(tournamentId));
     if (!found) return null;
     const done: FinishedMatch[][] = found.groups.map(() => []);
-    const broken = await countMatches(found.matches.filter((m) => m.stage !== 'knockout'), 'points table', (m, one) => {
+    const broken = await inside(countMatches(found.matches.filter((m) => m.stage !== 'knockout'), 'points table', (m, one) => {
       const group = (m.groupNo ?? 1) - 1;
       standings(found.groups[group], found.tournament, [one]); // refuses a wrong team, winner or innings while the match is known
       done[group].push(one);
-    });
+    }));
     return broken ? { broken } : { groups: found.groups.map((ids, i) => standings(ids, found.tournament, done[i])), finished: done.flat().length };
   });
 }
