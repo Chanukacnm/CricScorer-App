@@ -21,7 +21,7 @@ A tournament can have the format "Groups and knockout". The user puts every team
 ### In Scope
 - 2 to 8 groups, and the number of teams of each group that go through
 - Group fixtures (once or twice) and a points table for each group
-- Knockout from the tables: group winners apart, no two teams of one group in the first round
+- Knockout from the tables: group winners apart, no two teams of one group in the first round (a swap by the user can change that)
 - Removing the knockout and making it again until its first match starts
 
 ### Out of Scope

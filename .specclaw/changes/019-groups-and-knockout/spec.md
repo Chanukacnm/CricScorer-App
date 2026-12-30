@@ -2,7 +2,7 @@
 
 **Change:** 019-groups-and-knockout
 **Created:** 2026-12-30
-**Status:** Approved
+**Status:** Verified
 
 ## Overview
 
@@ -16,7 +16,7 @@ The user runs a tournament with groups first and a knockout after that. The assu
 - **FR-18 (groups part)** The user puts each team in a group. Every team plays the others of its group once or twice. Then the best teams of each group play a seeded knockout.
 - **FR-19 (per group)** Each group has its own points table with the same order rules. Knockout matches do not count in it.
 - **FR-39** When teams are level on points, net run rate and wins between them for the last place that goes through, the scorer chooses. The app never chooses.
-- **FR-40** The user makes the knockout when no group match is in progress. Matches that are not played do not count, and the page says how many. After that the group results and the points rules are locked, until the knockout is removed.
+- **FR-40** The page offers the knockout after the first group match has a result. The user makes it when no group match is in progress. Matches that are not played do not count, and the page says how many. After that the group results and the points rules are locked, until the knockout is removed.
 
 ### Non-Functional Requirements
 

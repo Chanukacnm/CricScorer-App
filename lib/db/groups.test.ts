@@ -45,8 +45,9 @@ describe('the settings (AC-125)', () => {
     for (const [g, n] of [[2, 0], [2, 3], [3, 2], [2, NaN]]) await refused(() => save(g, n), 'The number that goes through');
     await save(2, 2);
     expect(await get('tournaments', k.cup)).toMatchObject({ groups: 2, qualifyPerGroup: 2 });
+    await save(2, 1);
     await makeFixtures(k.cup, false);
-    for (const [g, n] of [[3, 1], [2, 1]]) await refused(() => save(g, n), 'cannot change while there are fixtures');
+    for (const [g, n] of [[3, 1], [2, 2]]) await refused(() => save(g, n), 'cannot change while there are fixtures');
     await removeFixtures(k.cup);
     await save(2, 1, 'league');
     expect(await get('tournaments', k.cup)).toMatchObject({ format: 'league', groups: 1, qualifyPerGroup: null });

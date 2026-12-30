@@ -25,7 +25,11 @@ test('groups, their tables, and a knockout with a question for level teams (AC-1
   await expect(page.locator('form').getByRole('alert')).toContainText('The number that goes through must be 1 or more');
   await page.getByLabel('Teams of each group that go through').fill('1');
   await page.getByLabel('Format').selectOption({ label: 'League' });
-  await expect(page.getByLabel('Number of groups')).toHaveCount(0);
+  for (const format of ['Knockout', 'League']) {
+    await page.getByLabel('Format').selectOption({ label: format });
+    await expect(page.getByLabel('Number of groups')).toHaveCount(0);
+    await expect(page.getByLabel('Teams of each group that go through')).toHaveCount(0);
+  }
   await page.getByLabel('Format').selectOption({ label: 'Groups and knockout' });
   await expect(page.getByLabel('Points for a win')).toBeVisible();
   await press(page, 'Save tournament');

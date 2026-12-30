@@ -1,6 +1,6 @@
 # Project Context
 
-_Last updated: 2026-12-29 (change 021-swap-draw)._
+_Last updated: 2026-12-29 (change 019-groups-and-knockout)._
 
 ## Architecture Overview
 
@@ -24,6 +24,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 - A fixture is a scheduled match with a `tournamentId`. `makeFixtures` and `removeFixtures` in `lib/db/tournaments.ts` write all of them, or nothing. While there are fixtures, the teams, overs and ball type of the tournament cannot change.
 - The points table is never stored. `saveAction` keeps the runs and balls of a finished match in `meta` (`figures:<matchId>`). Raise `FIGURES_VERSION` in `matchStore.ts` when the replay, the result or the net run rate rules change.
 - The bracket of a knockout is worked out by `lib/domain/bracket.ts` from the `seed` of the teams and the results. After any change of a result call `fillBracket` in `lib/db/knockout.ts` in the same transaction. A result cannot change after the next match has started (`assertNextNotStarted`). `swapTeams` changes the seeds of two teams; it needs the draw that the user saw.
+- `loadTournament` gives `groups`: the team ids of each group. A league is one group with all teams. The knockout after groups comes from the tables (`makeKnockout` in `lib/db/groups.ts`). While it exists, group results and points rules are locked (`assertCanChange`).
 - A new page must be added to `ROUTES` in `public/sw.js`, or it does not open offline.
 - Every write goes through `lib/db/repo.ts`, which validates with the shared zod schemas and adds an outbox row.
 - A match setup is saved only with `saveSetup`; `assertMatchRules` in `repo.ts` refuses wrong teams, players and toss.

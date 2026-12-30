@@ -98,4 +98,4 @@ No security problem, data loss or breach of the design was found. The knockout i
 ## After the review
 
 - WARN 1 (points can change after the knockout), WARN 2 (an old group comes back) and WARN 3 (no test for head-to-head in `level`): fixed, each with a unit test.
-- The notes are accepted, see `design.md`. The files missing in `tasks.md` are added.
+- The notes are accepted. The important ones are in `design.md`; the others concern a very short moment on the page and store nothing wrong. The files missing in `tasks.md` are added.

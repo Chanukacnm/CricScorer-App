@@ -1,11 +1,12 @@
 {
   "change": "019-groups-and-knockout",
-  "phase": "build",
+  "phase": "verify",
   "branch": "specclaw/019-groups-and-knockout",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-30T00:00:00Z"},
     "spec": {"status":"done","at":"2026-12-30T00:00:00Z"},
-    "tasks": {"status":"done","at":"2026-12-30T00:00:00Z"}
+    "tasks": {"status":"done","at":"2026-12-30T00:00:00Z"},
+    "verify": {"status":"passed","at":"2026-12-30T01:50:43Z","verdict":"PASS"}
   }
 }
