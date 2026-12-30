@@ -135,8 +135,8 @@ it('AC-139 (SR-36): names a finished match of the player that cannot be counted,
   const l = await league(), [ants, bees, cats] = l.teams, [one] = l.players.get(ants)!, db = getDb();
   await play(l, ants, cats);
   const id = await play(l, ants, bees), good = (await get('matches', id))!, name = good.teamA === ants ? 'Ants v Bees' : 'Bees v Ants';
-  const refused = async (why: string) => {
-    expect(await loadCareer(one), why).toMatchObject({ broken: { id }, name });
+  const refused = async (why: string, shown = name) => {
+    expect(await loadCareer(one), why).toMatchObject({ broken: { id }, name: shown });
     expect(vi.mocked(console.error).mock.lastCall, why).toEqual([expect.stringContaining('career'), id, expect.objectContaining({ message: expect.stringContaining(why) })]);
     expect(await loadCareer(l.players.get(cats)![0]), 'another player').toMatchObject({ matches: [{ against: ants }] });
     await db.matches.put(good);
@@ -148,6 +148,21 @@ it('AC-139 (SR-36): names a finished match of the player that cannot be counted,
   await db.matches.put({ ...good, result: { kind: 'tie', text: 'Match tied' } });
   await refused('not the result of its balls');
   const saved = (await db.meta.get(`figures:${id}`))!, figures = saved.value as Figures;
+  // Without a ball, when the figures are worked out again.
+  const balls = await db.matchEvents.where('matchId').equals(id).toArray();
+  await db.meta.delete(saved.key);
+  await db.matchEvents.bulkDelete(balls.map((e) => e.id));
+  await refused('not the result of its balls');
+  await db.matchEvents.bulkAdd(balls);
+  for (const at of [undefined, '', 'yesterday']) {
+    await db.meta.put({ ...saved, value: { ...figures, at } });
+    await refused('no time');
+  }
+  await db.meta.put(saved);
+  const team = (await get('teams', bees))!;
+  await db.teams.delete(bees);
+  await refused('one of its teams was not found', name.replace('Bees', 'Unknown team'));
+  await db.teams.put(team);
   const line = { id: one, team: bees, w: 0, r: 1, bl: 1, m: 0, c: 1, ro: 0, st: 0, b: 1, f: 0, s: 0, out: false };
   for (const part of ['bat', 'bowl', 'field'] as const) {
     await db.meta.put({ ...saved, value: { ...figures, players: { ...figures.players, [part]: [line] } } });

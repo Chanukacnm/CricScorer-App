@@ -43,10 +43,12 @@ NFR-1 (offline), NFR-2 (fast), NFR-3 (pure functions), NFR-4 (fail loud) and NFR
 - [ ] **AC-62 (SR-20)** No new dependency; no key-shaped strings under `.specclaw/changes/`.
 
 **Security**
-- [ ] **AC-142 (SR-37)** A broken match still gives no record with any filter. A finished match without a ball, or of a tournament that is not stored, is broken (unit). Details: `security-requirements.md`.
+- [ ] **AC-142 (SR-37)** A broken match still gives no record with any filter. A finished match without a ball, without a valid time, or with a team or a tournament that is not stored, is broken (unit). Details: `security-requirements.md`.
 
 ## Edge Cases
 - No finished match: no list and no table, as before.
 - Matches, but never batted or bowled: the page says that there are no innings yet.
 - Two matches scored on the same day: the order is by time.
 - A match that was scored later than it was played: the date is the day it was scored.
+- A match moved from the first version of the app: that version stored no time, so the date is the day of the move.
+- The only match of the filter is undone: all matches count. When it ends again, the filter counts again.
