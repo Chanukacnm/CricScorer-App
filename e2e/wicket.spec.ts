@@ -8,10 +8,10 @@ const pick = (page: Page, set: string, name: string) => group(page, set).getByRo
 const next = (page: Page, name: string) => page.locator('.opts').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm wicket' });
 
-/** Batters 1 and 2 are in, "Bel Bowler" bowls, "Bea Keeper" is the keeper. */
-async function start(page: Page) {
+/** Batters 1 and 2 are in, "Bea Keeper" is the keeper. */
+async function start(page: Page, bowler = BOWL[1]) {
   await newMatch(page, [['Team 1', BAT], ['Team 2', BOWL]], { overs: '2' });
-  for (const name of [BAT[0], BAT[1], BOWL[1]]) await next(page, name);
+  for (const name of [BAT[0], BAT[1], bowler]) await next(page, name);
 }
 
 test('each wicket keeps its fielder, also with the network off, and the scorecard names them (AC-12, AC-40, AC-58, AC-74, AC-136)', async ({ page, context }) => {
@@ -90,7 +90,24 @@ test('a stumping can be stored without a fielder (AC-74)', async ({ page }) => {
   await press(page, 'Wicket');
   await pick(page, 'How out', 'Stumped');
   await pick(page, 'Who made the stumping', 'Not recorded');
+  // The same way to get out again does not bring the keeper back.
+  await pick(page, 'How out', 'Stumped');
+  await expect(group(page, 'Who made the stumping').locator('[aria-pressed=true]')).toHaveText('Not recorded');
   await confirm(page).click();
   await page.getByRole('tab', { name: 'Scorecard' }).click();
   await expect(page.locator('table.stack').first().locator('td.d').first()).toHaveText('st b Bel Bowler');
+});
+
+test('a keeper who bowls is not offered for a stumping (AC-74, AC-136)', async ({ page }) => {
+  await start(page, BOWL[0]);
+  await press(page, 'Wicket');
+  await pick(page, 'How out', 'Stumped');
+  const stumper = group(page, 'Who made the stumping');
+  await expect(stumper.getByRole('button')).toHaveText([BOWL[1], BOWL[2], 'Not recorded']);
+  await expect(stumper.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect(confirm(page)).toBeDisabled();
+  await stumper.getByRole('button', { name: BOWL[1] }).click();
+  await confirm(page).click();
+  await page.getByRole('tab', { name: 'Scorecard' }).click();
+  await expect(page.locator('table.stack').first().locator('td.d').first()).toHaveText('st Bel Bowler b Bea Keeper');
 });

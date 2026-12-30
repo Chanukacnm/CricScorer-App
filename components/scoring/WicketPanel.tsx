@@ -20,7 +20,7 @@ export default function WicketPanel({ s, wk, pad }: { s: UI; wk: WicketDraft; pa
       <p className="lbl">How out</p>
       <div className="opts" role="group" aria-label="How out">
         {types.map((v) => (
-          <button key={v} aria-pressed={t === v} onClick={() => set({ t: v, f: undefined })}>{WICKET_NAMES[v]}</button>
+          <button key={v} aria-pressed={t === v} onClick={() => { if (v !== t) set({ t: v, f: undefined }); }}>{WICKET_NAMES[v]}</button>
         ))}
       </div>
       {runOut && (

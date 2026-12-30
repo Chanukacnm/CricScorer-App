@@ -14,3 +14,10 @@ The shared design is in `002-match-scoring-v2/design.md`. The stored form of a w
 - **For 004:** a fielder counts for caught, stumped and run out. For caught and bowled no fielder is stored; the catch is the bowler's.
 - **For 005:** the server must run `refuseWicket` for new balls.
 - **New dependencies:** none.
+
+## After the review
+
+- A test now stores an older wicket that is refused today (bowled on a wide), opens the match, scores a ball and undoes it.
+- Browser tests now cover a keeper who is the bowler: nobody is offered first for stumped, and the wicket cannot be confirmed until the scorer chooses.
+- Tapping the way to get out that is already chosen keeps the fielder.
+- T39 is taken out of the task list of 008.

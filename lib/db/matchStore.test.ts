@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { playBall, setBowler, undoEvents } from '../domain/actions';
+import { bringIn, playBall, refuseWicket, setBowler, undoEvents } from '../domain/actions';
 import { calc, cardText } from '../domain/engine';
 import * as v1 from '../domain/scoring';
 import { newMatch, sampleMatch } from '../domain/scoring';
@@ -135,6 +135,25 @@ describe('AC-89: a refused save writes nothing', () => {
     ] as const) await expect(saveAction(id, was.version, out(over, wicket))).rejects.toThrow(why);
     expect(await rows()).toEqual(before);
     await saveAction(id, was.version, out({}, {}));
+  });
+
+  it('opens, scores and undoes a match with an older wicket that is refused now (AC-91)', async () => {
+    const { id, was } = await open();
+    const [row] = ball(id, was, 0).add;
+    if (row.kind !== 'ball') throw new Error('not a ball');
+    const older = { ...row, payload: { ...row.payload, extra: 'wd' as const, wicket: { type: 'bowled' as const, playerOut: row.payload.striker } } };
+    expect(() => refuseWicket(older.payload)).toThrow();
+    await getDb().matchEvents.put(older);
+    const now = (await loadMatch(id))!, inn = now.m.inn[1];
+    expect(inn.wk).toBe(was.m.inn[1].wk + 1);
+    const next = calc(now.m, 1).B.find((x) => !x.in)!.id;
+    await saveAction(id, now.version, { add: toRows(id, now.events, bringIn(now.m, next)) });
+    const ready = (await loadMatch(id))!;
+    await saveAction(id, ready.version, ball(id, ready, 1));
+    const scored = (await loadMatch(id))!;
+    expect(scored.m.inn[1].tot).toBe(inn.tot + 1);
+    await saveAction(id, scored.version, { undo: undoEvents(scored.events)[0].id });
+    expect((await loadMatch(id))!.m).toEqual(ready.m);
   });
 });
 
