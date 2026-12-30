@@ -1,12 +1,13 @@
 {
   "change": "008-wicket-and-ball-details",
-  "phase": "verify",
+  "phase": "pr",
   "branch": "",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T19:43:32Z"},
     "spec": {"status":"done","at":"2026-12-24T19:37:35Z"},
     "tasks": {"status":"done","at":"2026-12-24T19:37:46Z"},
-    "verify": {"status":"passed","at":"2026-12-30T18:45:24Z","verdict":"PASS"}
+    "verify": {"status":"passed","at":"2026-12-30T18:45:24Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-30T18:45:58Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/18"}
   }
 }
