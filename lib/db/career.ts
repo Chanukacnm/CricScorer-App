@@ -1,28 +1,37 @@
-// The career record of a player, worked out from the finished matches on this device each time.
-import { career, type Career } from '../domain/career';
+// The finished matches of a player on this device, read each time. lib/domain/career.ts makes the record from them.
+import type { CareerMatch } from '../domain/career';
 import { MatchDataError } from '../domain/engine';
-import type { PlayerFigures } from '../domain/leaders';
-import type { Match } from '../domain/types';
+import type { Match, Tournament } from '../domain/types';
 import { countMatches, isPlayed } from './pointsTable';
 import { listMatches } from './repo';
 import { getDb, inside } from './schema';
 
 /** `broken` is a finished match of the player that cannot be counted, with its name. Then there is no record: it would be wrong. */
-export type PlayerCareer = Career | { broken: Match; name: string };
+export type PlayerCareer = PlayerMatches | { broken: Match; name: string };
+
+/** `teams` has the names. Teams and tournaments can be here without a finished match. */
+export interface PlayerMatches { matches: CareerMatch[]; teams: Map<string, string>; tournaments: Tournament[] }
+
+const uniq = (ids: (string | null)[]) => [...new Set(ids)].filter((id) => id !== null);
 
 export async function loadCareer(playerId: string): Promise<PlayerCareer> {
   const db = getDb();
-  return db.transaction('r', [db.teams, db.players, db.matches, db.matchEvents, db.meta], async () => {
-    const done: PlayerFigures[] = [];
-    const broken = await inside(countMatches(await inside(listMatches({ playerId })), 'career', (m, { result, players }) => {
+  return db.transaction('r', [db.tournaments, db.teams, db.players, db.matches, db.matchEvents, db.meta], async () => {
+    const found = await inside(listMatches({ playerId })), done: CareerMatch[] = [];
+    const ids = uniq(found.flatMap((m) => [m.teamA, m.teamB])), rows = await db.teams.bulkGet(ids);
+    const teams = new Map(ids.flatMap((id, i) => (rows[i] ? [[id, rows[i].name] as const] : [])));
+    const tournaments = (await db.tournaments.bulkGet(uniq(found.map((m) => m.tournamentId)))).filter((t) => !!t);
+    const broken = await inside(countMatches(found, 'career', (m, { result, players, at }) => {
       if (!isPlayed(result)) return; // a walk-over
-      const team = m.xiA.includes(playerId) ? m.teamA : m.teamB;
+      if (!at || Number.isNaN(Date.parse(at))) throw new MatchDataError(m.id, null, 'its figures have no time');
+      if (!teams.has(m.teamA) || !teams.has(m.teamB)) throw new MatchDataError(m.id, null, 'one of its teams was not found');
+      const [team, against] = m.xiA.includes(playerId) ? [m.teamA, m.teamB] : [m.teamB, m.teamA];
       if ([...players.bat, ...players.bowl, ...players.field].some((x) => x.id === playerId && x.team !== team))
         throw new MatchDataError(m.id, null, 'the player has figures for a team they did not play for');
-      done.push(players);
+      if (m.tournamentId && !tournaments.some((t) => t.id === m.tournamentId)) throw new MatchDataError(m.id, null, 'its tournament was not found');
+      done.push({ ...players, id: m.id, at, team, against, tournamentId: m.tournamentId, ballType: m.ballType });
     }));
-    if (!broken) return career(playerId, done);
-    const teams = await db.teams.bulkGet([broken.teamA, broken.teamB]);
-    return { broken, name: teams.map((t) => t?.name ?? 'Unknown team').join(' v ') };
+    if (broken) return { broken, name: [broken.teamA, broken.teamB].map((id) => teams.get(id) ?? 'Unknown team').join(' v ') };
+    return { matches: done, teams, tournaments };
   });
 }

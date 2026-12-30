@@ -74,6 +74,7 @@ td.n{font-weight:600}
 .card li,.mcard b,.mcard .note,.errbar{overflow-wrap:anywhere}
 .points th,.points td{padding-inline:3px}
 .leaders th,.leaders td{padding-inline:3px}.leaders{margin-block:10px}.leaders small{display:block;color:var(--mut);font-weight:400}
+.innings td{white-space:nowrap;padding-inline-start:10px}.innings .no{color:var(--mut)}
 .leaders tbody th{color:var(--ink);font-weight:600;font-size:inherit;overflow-wrap:anywhere;text-align:start}
 .points tbody th{color:var(--ink);font-weight:600;font-size:inherit;overflow-wrap:anywhere;min-width:6em}
 /* Label and number, as many next to each other as fit. */

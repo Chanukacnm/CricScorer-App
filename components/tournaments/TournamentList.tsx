@@ -5,7 +5,7 @@ import { useTournaments } from '@/lib/db/hooks';
 import type { Tournament } from '@/lib/domain/types';
 
 /** A stored day (no time) as text. It is read as local time, so it is the same day in every time zone. */
-const day = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+export const day = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 export const dates = (t: Tournament) => (t.endsOn && t.endsOn !== t.startsOn ? `${day(t.startsOn)} to ${day(t.endsOn)}` : day(t.startsOn));
 export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 

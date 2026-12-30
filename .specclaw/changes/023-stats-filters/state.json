@@ -1,0 +1,13 @@
+{
+  "change": "023-stats-filters",
+  "phase": "pr",
+  "branch": "specclaw/023-stats-filters",
+  "size": "bounded",
+  "phases": {
+    "proposal": {"status":"approved","at":"2026-12-30T00:00:00Z"},
+    "spec": {"status":"done","at":"2026-12-30T00:00:00Z"},
+    "tasks": {"status":"done","at":"2026-12-30T00:00:00Z"},
+    "verify": {"status":"passed","at":"2026-12-30T14:23:40Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-30T14:24:11Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/17"}
+  }
+}

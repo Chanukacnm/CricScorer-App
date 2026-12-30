@@ -41,10 +41,17 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
 }
 
 /** Add 1 when figuresOf() would give other numbers for an old match: then its balls are replayed. */
-export const FIGURES_VERSION = 3;
-/** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
-export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[]; players: PlayerFigures }
-export const figuresOf = (s: State) => ({ innings: inningsScores(s), players: playerFigures(s) });
+export const FIGURES_VERSION = 4;
+/**
+ * Figures of a finished match, kept on this device only: a big league has too many balls to read each time.
+ * `at` is the time of its first ball that was not undone.
+ */
+export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[]; players: PlayerFigures; at: string }
+export function figuresOf(s: State, events: MatchEvent[]) {
+  const first = events.find((e) => e.kind === 'ball' && e.deletedAt === null);
+  if (!first) throw new MatchDataError(s.cfg.id, null, 'is finished but has no ball');
+  return { innings: inningsScores(s), players: playerFigures(s), at: first.createdAt };
+}
 export const figuresKey = (matchId: string) => `figures:${matchId}`;
 
 /** The score of a match from its stored events. */
@@ -154,7 +161,7 @@ export async function saveAction(matchId: string, version: number, change: Chang
     if (match.status !== status) {
       if (match.status === 'completed') await assertCanChange(match);
       const { rev } = await update('matches', matchId, { status, result });
-      if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, ...figuresOf(state) } satisfies Figures });
+      if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, ...figuresOf(state, after) } satisfies Figures });
       if (match.tournamentId && match.stage === 'knockout') await fillBracket(match.tournamentId);
     }
     return versionOf(after);
