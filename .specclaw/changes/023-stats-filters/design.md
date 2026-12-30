@@ -17,3 +17,8 @@
 - Tests for a match without a ball, a wrong time and a lost team.
 - A match moved from version 1 has the time of the move: the old data has no time. This is in the spec now.
 - Not changed: two teams with the same name give two equal choices; a screen reader hears the number of matches only when it changes. Saved figures are used without reading the balls when version, `rev` and result agree (SR-36).
+
+## After the verify
+
+- PASS at the first try. No code changed after it.
+- No test uses a filter together with a broken match. The check runs before any filter, so a filter cannot hide it.

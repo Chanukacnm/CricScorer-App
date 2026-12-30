@@ -1,11 +1,12 @@
 {
   "change": "023-stats-filters",
-  "phase": "tasks",
+  "phase": "verify",
   "branch": "specclaw/023-stats-filters",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-30T00:00:00Z"},
     "spec": {"status":"done","at":"2026-12-30T00:00:00Z"},
-    "tasks": {"status":"done","at":"2026-12-30T00:00:00Z"}
+    "tasks": {"status":"done","at":"2026-12-30T00:00:00Z"},
+    "verify": {"status":"passed","at":"2026-12-30T14:23:40Z","verdict":"PASS"}
   }
 }
