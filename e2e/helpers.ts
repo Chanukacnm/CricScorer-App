@@ -139,3 +139,18 @@ export async function installOffline(page: Page) {
   await page.waitForFunction(() => navigator.serviceWorker?.controller !== null);
   await expect(page.getByRole('status').filter({ hasText: 'Online · works offline' })).toBeVisible();
 }
+
+/** Stores a tie as the result of a match that was won: its record does not agree with its balls. */
+export async function breakResult(page: Page, id: string) {
+  await page.evaluate((matchId) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('CricScorerDB');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('matches', 'readwrite'), store = tx.objectStore('matches');
+      const row = store.get(matchId);
+      row.onsuccess = () => store.put({ ...row.result, result: { kind: 'tie', text: 'Match tied' } });
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), id);
+}

@@ -12,18 +12,18 @@ One PR of about 200 changed lines (cap 400). Starts after: 019.
 
 ### Wave 1
 
-- [ ] `T66` — Player figures of a match and the seven lists (AC-29, AC-131, AC-132)
+- [x] `T66` — Player figures of a match and the seven lists (AC-29, AC-131, AC-132)
   - Files: lib/domain/leaders.ts, lib/domain/leaders.test.ts
   - Estimate: small
   - Kind: backend
 
-- [ ] `T67` — The lists from the stored matches (AC-133, SR-35)
+- [x] `T67` — The lists from the stored matches (AC-133, SR-35)
   - Files: lib/db/leaders.ts, lib/db/leaders.test.ts, lib/db/pointsTable.ts, lib/db/pointsTable.test.ts, lib/db/matchStore.ts, lib/db/hooks.ts
   - Estimate: small
   - Kind: backend
   - Depends: T66
 
-- [ ] `T68` — The part "Leaders" on the tournament page (AC-40, AC-58, AC-134, SR-35)
+- [x] `T68` — The part "Leaders" on the tournament page (AC-40, AC-58, AC-134, SR-35)
   - Files: components/tournaments/Leaders.tsx, app/tournament/page.tsx, app/globals.css, e2e/leaders.spec.ts
   - Estimate: small
   - Kind: frontend

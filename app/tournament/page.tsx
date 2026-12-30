@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BALL_LABELS } from '@/components/match-setup/TeamStep';
 import FixtureList from '@/components/tournaments/FixtureList';
+import Leaders from '@/components/tournaments/Leaders';
 import PointsTable from '@/components/tournaments/PointsTable';
 import TournamentForm, { FORMATS } from '@/components/tournaments/TournamentForm';
 import { count, dates } from '@/components/tournaments/TournamentList';
@@ -42,6 +43,7 @@ function TournamentPage() {
           {t.format !== 'knockout' && <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>}
           {(t.format === 'knockout' || (grouped && matches.length > 0)) && <FixtureList {...data} knockout />}
           {t.format !== 'knockout' && <PointsTable tournamentId={t.id} teams={teams} />}
+          <Leaders tournamentId={t.id} teams={teams} />
           <section className="card mt" aria-labelledby="teams-h">
             <h3 id="teams-h">Teams ({teams.length})</h3>
             <ul>
