@@ -19,3 +19,8 @@
 - `inside` is now used for every step of the points table and the leaders too. They did not fail in the measurements, but they had the same weakness.
 - The limits (49, 50, 99, 100 runs; 2, 3, 4, 5 wickets) are tested one by one. The check for a wrong team is tested for batting, bowling and fielding.
 - The labels are "3-wkt hauls" and "5-wkt hauls". The loading texts are announced by a screen reader.
+
+## After the verify
+
+- The first verify said FAIL: one desktop test read the team names while the page still showed "Team 1 v Team 2". The test now waits for the names. The whole run was repeated and the second verdict is PASS.
+- Open: `saveAction` in `lib/db/matchStore.ts` awaits its own functions without `inside`. It has not been seen to fail for this reason. Check it before 008.

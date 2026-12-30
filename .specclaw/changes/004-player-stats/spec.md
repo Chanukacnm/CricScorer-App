@@ -2,7 +2,7 @@
 
 **Change:** 004-player-stats
 **Created:** 2026-12-24, rewritten 2026-12-30 after the split
-**Status:** Approved
+**Status:** Verified
 
 ## Overview
 
