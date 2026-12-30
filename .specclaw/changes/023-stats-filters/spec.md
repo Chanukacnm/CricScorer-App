@@ -43,7 +43,7 @@ NFR-1 (offline), NFR-2 (fast), NFR-3 (pure functions), NFR-4 (fail loud) and NFR
 - [ ] **AC-62 (SR-20)** No new dependency; no key-shaped strings under `.specclaw/changes/`.
 
 **Security**
-- [ ] **AC-142 (SR-37)** A broken match still gives no record with any filter. A finished match without a ball that was bowled is broken (unit). Details: `security-requirements.md`.
+- [ ] **AC-142 (SR-37)** A broken match still gives no record with any filter. A finished match without a ball, or of a tournament that is not stored, is broken (unit). Details: `security-requirements.md`.
 
 ## Edge Cases
 - No finished match: no list and no table, as before.

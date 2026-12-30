@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, setup, uuid } from './__tests__/kit';
 import { bringIn, playBall, setBowler, type BallInput } from './actions';
-import { career } from './career';
+import { career, filterKeys, filterMatches, lastInnings, type CareerMatch } from './career';
 import { playerFigures, type BatFigures, type BowlFigures, type PlayerFigures } from './leaders';
 
 const bat = (r: number, balls: number, f: number, s: number, out = true, id = 'Ann'): BatFigures => ({ id, team: 'X', r, b: balls, f, s, out });
@@ -52,6 +52,34 @@ describe('AC-31: five matches, worked out by hand', () => {
   it('a player who only fielded, and a player without a match', () => {
     expect(show([match({})])).toEqual([[], [], ['Catches 0', 'Run outs 0', 'Stumpings 0']]);
     expect([career('Ann', []).matches, show([])]).toEqual([0, [[], [], ['Catches 0', 'Run outs 0', 'Stumpings 0']]]);
+  });
+});
+
+describe('filters and the last innings', () => {
+  const played = (n: number, over: Partial<CareerMatch> = {}): CareerMatch =>
+    ({ ...match({ bat: [bat(n, 10, 0, 0)] }), id: `m${n}`, at: new Date(Date.UTC(2027, 0, n, 9)).toISOString(), team: 'X', against: 'Y', tournamentId: null, ballType: 'tennis', ...over });
+  const runs = (all: CareerMatch[], filter: string) => show(filterMatches(all, filter))[0][2];
+
+  it('AC-32: each filter counts its own matches only', () => {
+    const all = [played(1, { tournamentId: 'X' }), played(2, { team: 'Z', against: 'X' }), played(4, { ballType: 'leather' }), played(8, { tournamentId: 'cup', ballType: 'leather' })];
+    expect(['all', 'tournament:X', 'tournament:cup', 'team:X', 'team:Z', 'ball:tennis', 'ball:leather'].map((f) => runs(all, f)))
+      .toEqual(['Runs 15', 'Runs 1', 'Runs 8', 'Runs 13', 'Runs 2', 'Runs 3', 'Runs 12']);
+    expect(filterKeys(all[1])).toEqual(['team:Z', 'ball:tennis']); // no tournament
+    expect(filterKeys(all[3])).toEqual(['tournament:cup', 'team:X', 'ball:leather']);
+  });
+
+  it('AC-141: the last 10, newest first, without a match where the player did not bat or bowl', () => {
+    const all = [3, 12, 1, 7, 9, 2, 11, 5, 4, 10, 6, 8].map((n) => played(n));
+    all.push(played(20, { bat: [bat(50, 20, 0, 0, true, 'Bob')], bowl: [bowl(6, 0, 1, 1, 'Bob')], field: [{ id: 'Ann', team: 'X', c: 1, ro: 0, st: 0 }] }));
+    expect(lastInnings('Ann', all).map((x) => x.id)).toEqual(['m12', 'm11', 'm10', 'm9', 'm8', 'm7', 'm6', 'm5', 'm4', 'm3']);
+    expect(lastInnings('Ann', [played(20, { bat: [] })])).toEqual([]);
+  });
+
+  it('AC-141: the text of batting and bowling', () => {
+    const row = (over: Partial<CareerMatch>) => { const [{ bat: x, bowl: y }] = lastInnings('Ann', [played(1, over)]); return [x, y]; };
+    expect(row({ bat: [bat(77, 50, 0, 0, true, 'Bob'), bat(56, 40, 5, 2, false)], bowl: [bowl(24, 0, 1, 6, 'Bob'), bowl(22, 1, 20, 3)] })).toEqual(['56* (40)', '3/20 (3.4 ov)']);
+    expect(row({})).toEqual(['1 (10)', null]);
+    expect(row({ bat: [], bowl: [bowl(0, 0, 3, 0)] })).toEqual([null, '0/3 (0.0 ov)']);
   });
 });
 

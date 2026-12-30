@@ -16,17 +16,17 @@ export type PointsTable = { groups: Standing[][]; finished: number } | { broken:
 const sameResult = (a: MatchResult | null, b: MatchResult) =>
   a?.kind === b.kind && ('winner' in a ? a.winner : null) === ('winner' in b ? b.winner : null);
 
-/** A finished match with the figures of its players. */
-export type CountedMatch = FinishedMatch & { players: PlayerFigures };
+/** A finished match with the figures of its players, and the time of its first ball. A walk-over has no ball. */
+export type CountedMatch = FinishedMatch & { players: PlayerFigures; at: string | null };
 
 /** Any later change of the match, such as Undo, gives it a new rev. Then its balls are replayed. */
 const isCurrent = (f: Figures | undefined, m: Match, result: MatchResult) => f?.v === FIGURES_VERSION && f.rev === m.rev && sameResult(f.result, result);
 export const isPlayed = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
 
 async function replayed(match: Match, result: MatchResult) {
-  const s = await inside(readState(match, await inside(readEvents(match.id))));
+  const events = await inside(readEvents(match.id)), s = await inside(readState(match, events));
   if (!sameResult(s.result, result)) throw new MatchDataError(match.id, null, 'the stored result is not the result of its balls');
-  return figuresOf(s);
+  return figuresOf(s, events);
 }
 
 /** The saved figures of each match, in one read. */
@@ -52,9 +52,9 @@ async function finishedMatch(match: Match, saved: Figures | undefined): Promise<
   if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
   if (!isPlayed(result)) {
     if (liveEvents(await readEvents(match.id)).some((e) => e.kind === 'ball')) throw new MatchDataError(match.id, null, `has balls, but its result is '${result.kind}'`);
-    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [], field: [] } };
+    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [], field: [] }, at: null };
   }
-  if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players };
+  if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players, at: saved.at };
   return { teamA, teamB, result, ...(await inside(replayed(match, result))) };
 }
 

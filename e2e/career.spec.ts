@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { breakResult, dropFigures, installOffline, newMatch, press, readyToScore, savedBalls, scoreMatch } from './helpers';
+import { breakResult, dropFigures, installOffline, newCup, newMatch, press, readyToScore, savedBalls, scoreMatch, startFixture } from './helpers';
 
 const [ANN, AMY, BEA, BEL] = ['Ann One', 'Amy Two', 'Bea Three', 'Bel Four'];
 const record = (page: Page) => page.getByRole('region', { name: 'Career record' });
@@ -78,4 +78,50 @@ test('the record opens each time, also when old figures are worked out again (AC
     await expect(record(page).getByRole('alert'), `broken, visit ${i + 1}`).toContainText('Reds v Blues');
   }
   expect(errors).toEqual([]);
+});
+
+test('the filter and the last 10 innings, offline too, and Undo of the only match of a filter (AC-33, AC-40, AC-58)', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const RED = 'Red Lions', LONG = '<i>Wolverhampton</i>WolverhamptonWolver', one = `${RED} One`;
+  await newCup(page, [RED, LONG]);
+  await press(page, 'Teams play once');
+  await page.getByRole('link', { name: / v / }).click();
+  await startFixture(page, [RED, LONG]);
+  await readyToScore(page);
+  await scoreMatch(page); // 6 for 0, then 7
+  await expect(page.locator('.board')).toContainText('won by');
+  const cupMatch = page.url();
+  await newMatch(page, [[RED, [one, `${RED} Two`]], ['Blues', [BEA, BEL]]], { known: [true, false] });
+  await readyToScore(page);
+  await page.getByRole('button', { name: '4 runs' }).click();
+  for (let i = 2; i <= 6; i++) { await page.getByRole('button', { name: '0 runs' }).click(); await expect.poll(() => savedBalls(page)).toBe(i); }
+  await readyToScore(page);
+  await page.getByRole('button', { name: '6 runs' }).click();
+  await expect(page.locator('.board')).toContainText('won by');
+  await expect.poll(() => savedBalls(page)).toBe(7);
+
+  await installOffline(page);
+  await context.setOffline(true);
+  await openPlayer(page, one);
+  const show = record(page).getByLabel('Show'), rows = record(page).getByRole('table', { name: 'Last 10 innings' }).locator('tbody tr');
+  const main = async () => {
+    const batting = (await figures(page, 'Batting')).slice(0, 4); // waits until the record is loaded
+    return [await record(page).getByRole('status').textContent(), ...batting, ...(await rows.evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.firstChild!.textContent).join(' | '))))];
+  };
+  const friendly = 'Blues | 4* (6) | 0/6 (0.1 ov)', cup = `${LONG} | 3* (3) | 0/7 (0.2 ov)`;
+  expect(await main()).toEqual(['2 matches', 'Innings 2', 'Not outs 2', 'Runs 7', 'Balls 9', friendly, cup]);
+  expect(await show.locator('option').allTextContents()).toEqual(['All matches', expect.stringMatching(/^Club Cup \(.*2027\)$/), RED, 'Tennis ball', 'Leather ball']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await show.selectOption({ label: 'Tennis ball' });
+  expect(await main()).toEqual(['1 match', 'Innings 1', 'Not outs 1', 'Runs 4', 'Balls 6', friendly]);
+  await show.selectOption({ index: 1 });
+  expect(await main()).toEqual(['1 match', 'Innings 1', 'Not outs 1', 'Runs 3', 'Balls 3', cup]);
+  await expect(rows.getByRole('link', { name: LONG })).toHaveAttribute('href', new URL(cupMatch).pathname + new URL(cupMatch).search);
+
+  // In another tab the only match of the tournament is opened again.
+  const tab = await context.newPage();
+  await tab.goto(cupMatch);
+  await press(tab, 'Undo last ball');
+  await expect(show).toHaveValue('all');
+  expect(await main()).toEqual(['1 match', 'Innings 1', 'Not outs 1', 'Runs 4', 'Balls 6', friendly]);
 });

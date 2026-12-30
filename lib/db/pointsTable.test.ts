@@ -39,7 +39,7 @@ describe('the points table from the stored balls', () => {
   it('reads the figures saved with the last ball, and replays the balls when they are missing or old', async () => {
     const l = await league(), id = await play(l, l.teams[0], l.teams[1]), db = getDb();
     const table = await loadPointsTable(l.cup), key = `figures:${id}`, saved = (await db.meta.get(key))!;
-    expect(saved.value).toEqual({ v: FIGURES_VERSION, rev: (await get('matches', id))!.rev, result: { kind: 'win', winner: l.teams[1], text: 'Bees won by 1 wicket' }, innings: [{ team: l.teams[0], runs: 6, balls: 6 }, { team: l.teams[1], runs: 7, balls: 2 }], players: { bat: expect.any(Array), bowl: expect.any(Array), field: expect.any(Array) } });
+    expect(saved.value).toEqual({ v: FIGURES_VERSION, rev: (await get('matches', id))!.rev, result: { kind: 'win', winner: l.teams[1], text: 'Bees won by 1 wicket' }, innings: [{ team: l.teams[0], runs: 6, balls: 6 }, { team: l.teams[1], runs: 7, balls: 2 }], players: { bat: expect.any(Array), bowl: expect.any(Array), field: expect.any(Array) }, at: (await db.matchEvents.toArray()).filter((e) => e.kind === 'ball').map((e) => e.createdAt).sort()[0] });
     // Without its balls: the saved figures are enough.
     const balls = await db.matchEvents.toArray();
     await db.matchEvents.clear();

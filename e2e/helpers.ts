@@ -36,13 +36,14 @@ export async function readyToScore(page: Page) {
 
 /**
  * Sets up a match in the three steps and starts it. Team 1 wins the toss. The first player of a side
- * is its captain and keeper. `known`: the teams and players are on this device already.
+ * is its captain and keeper. `known`: the teams and players are on this device already, for both sides or for each.
  */
-export async function newMatch(page: Page, sides: [string, string[]][], { overs = '1', decision = 'Bat', known = false } = {}) {
+export async function newMatch(page: Page, sides: [string, string[]][], { overs = '1', decision = 'Bat', known = false as boolean | [boolean, boolean] } = {}) {
+  const isKnown = (i: number) => (Array.isArray(known) ? known[i] : known);
   await page.goto('/match?new=1');
   for (const [i, [team]] of sides.entries()) {
     const select = page.getByLabel(`Team ${i + 1}`, { exact: true });
-    if (known) await select.selectOption({ label: team });
+    if (isKnown(i)) await select.selectOption({ label: team });
     else {
       await page.getByRole('button', { name: 'New team' }).nth(i).click();
       await page.getByLabel('Team name').fill(team);
@@ -52,10 +53,10 @@ export async function newMatch(page: Page, sides: [string, string[]][], { overs 
   }
   await page.getByLabel('Overs per innings').fill(overs);
   await page.getByRole('button', { name: 'Next: playing XI' }).click();
-  for (const [team, players] of sides) {
+  for (const [i, [team, players]] of sides.entries()) {
     const side = page.getByRole('region', { name: team, exact: true });
     for (const name of players) {
-      if (known) await side.getByRole('button', { name }).click();
+      if (isKnown(i)) await side.getByRole('button', { name }).click();
       else await newPlayer(page, team, name);
       await expect(side.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
     }
