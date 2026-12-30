@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { playBall, undoEvents } from '@/lib/domain/actions';
+import { playBall, undoEvents, type BallInput } from '@/lib/domain/actions';
 import { cardText, pl, replay, type Extra, type State } from '@/lib/domain/engine';
 import type { Dismissal, EventDraft, MatchEvent } from '@/lib/domain/types';
 import { markUndone, toRows, type Change, type StoredMatch } from '@/lib/db/matchStore';
@@ -15,18 +15,20 @@ import OversView from './OversView';
 export type Tab = 'live' | 'card' | 'overs';
 /** `f` is the fielder: undefined is not chosen yet, null is "Not recorded". */
 export interface WicketDraft { t: Dismissal; who: 'st' | 'ns'; r: number; f?: string | null }
-/** `x`, `wk` and `pick` (choosing another bowler) prepare the next action. They are not stored. */
-interface Draft { x: Extra | null; wk: WicketDraft | null; pick: boolean }
+/** What prepares the next action. `pick`: choosing another bowler. `allRun`: a 4 or 6 is no boundary. `note` goes with the next ball. */
+interface Draft { x: Extra | null; wk: WicketDraft | null; pick: boolean; allRun: boolean; note: string }
 export interface UI extends Draft { m: State; events: MatchEvent[]; tab: Tab; err: string | null }
 /** What the scoring pad can do. */
 export interface Actions {
   show: (patch: Partial<Draft>) => void;
   act: (action: (m: State) => EventDraft[]) => void;
+  /** Scores a ball with the note. */
+  ball: (b: BallInput) => void;
   tapRuns: (r: number) => void;
   openWicket: () => void;
   undo: () => void;
 }
-const NO_DRAFT: Draft = { x: null, wk: null, pick: false };
+const NO_DRAFT: Draft = { x: null, wk: null, pick: false, allRun: false, note: '' };
 
 const TABS: [Tab, string][] = [['live', 'Live'], ['card', 'Scorecard'], ['overs', 'Overs']];
 
@@ -76,7 +78,7 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
     try {
       const next = step(cur.current);
       if (!next) return;
-      // An extra that was chosen stays chosen after a swap or a new bowler, until a ball or Undo.
+      // What was chosen for the next ball stays chosen after a swap or a new bowler, until a ball or Undo.
       const keep = 'add' in next.change && next.change.add.every(e => e.kind !== 'ball');
       show({ ...(keep ? { pick: false } : NO_DRAFT), events: next.events, m: next.m });
       void saver.current!.save(next.change);
@@ -93,9 +95,13 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
 
   const pad: Actions = {
     show, act,
+    ball: b => {
+      const commentary = cur.current.note.trim();
+      act(m => playBall(m, { ...b, ...(commentary && { commentary }) }));
+    },
     tapRuns: r => {
-      const { x } = cur.current;
-      act(m => playBall(m, { runs: r, extra: x ?? 'none', boundary: (!x || x === 'nb') && (r === 4 || r === 6) }));
+      const { x, allRun } = cur.current;
+      pad.ball({ runs: r, extra: x ?? 'none', boundary: !allRun && (!x || x === 'nb') && (r === 4 || r === 6) });
     },
     openWicket: () => {
       const { x } = cur.current;

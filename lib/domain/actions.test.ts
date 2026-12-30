@@ -112,7 +112,7 @@ function playBoth(seed: number, seen: Seen) {
       if (m.inn.length < before) seen.undoneOverBreak++;
     } else {
       const x = ([null, null, null, null, 'wd', 'nb', 'b', 'lb'] as const)[rnd(8)];
-      const wicket = rnd(7) === 0, types = x === 'wd' ? ['Stumped', 'Run out', 'Hit wicket'] as const : x ? ['Run out'] as const : old.TYPES;
+      const wicket = rnd(7) === 0, types = g.inn.free ? ['Run out'] as const : x === 'wd' ? ['Stumped', 'Run out', 'Hit wicket'] as const : x ? ['Run out'] as const : old.TYPES;
       const t = types[rnd(types.length)], who = t === 'Run out' && rnd(2) ? inn.ns! : inn.st!;
       const r = wicket ? (t === 'Run out' ? rnd(4) : 0) : rnd(8);
       seen.extras.add(String(x));
@@ -242,16 +242,24 @@ describe('actions refuse what is not allowed', () => {
 
 describe('wicket rules (AC-91, AC-136)', () => {
   const [st, ns, bw, f] = [uuid(100), uuid(101), uuid(200), uuid(201)];
-  const refused = (over: Partial<BallPayload>, wicket: Partial<Wicket>) => {
+  const refused = (over: Partial<BallPayload>, wicket: Partial<Wicket>, free = false) => {
     const ball: BallPayload = { runs: 0, extra: 'none', boundary: false, striker: st, nonStriker: ns, bowler: bw, wicket: { type: 'caught', playerOut: st, ...wicket }, ...over };
-    try { refuseWicket(ball); return null; } catch (e) { return (e as Error).message; }
+    try { refuseWicket(ball, free); return null; } catch (e) { return (e as Error).message; }
   };
 
   it('allows only the ways to get out that the delivery has', () => {
     const allowed = Object.fromEntries(EXTRAS.map((extra) => [extra, DISMISSALS.filter((type) => refused({ extra }, { type }) === null).sort()]));
     const all = ['bowled', 'caught', 'caught_and_bowled', 'hit_wicket', 'lbw', 'run_out', 'stumped'];
     expect(allowed).toEqual({ none: all, wd: ['hit_wicket', 'run_out', 'stumped'], nb: ['run_out'], b: ['run_out'], lb: ['run_out'] });
-    for (const extra of EXTRAS) expect([...wicketsOn(extra)].sort()).toEqual(allowed[extra]);
+    for (const extra of EXTRAS) expect([...wicketsOn(extra, false)].sort()).toEqual(allowed[extra]);
+  });
+
+  it('allows only a run out on a free hit, on every kind of delivery (AC-17)', () => {
+    for (const extra of EXTRAS) {
+      expect(DISMISSALS.filter((type) => refused({ extra }, { type }, true) === null)).toEqual(['run_out']);
+      expect(wicketsOn(extra, true)).toEqual(['run_out']);
+    }
+    expect(refused({}, { type: 'bowled' }, true)).toBe('On a free hit a batter can only be run out.');
   });
 
   it('lets only a run out have the non-striker out, or runs', () => {
@@ -274,6 +282,8 @@ describe('wicket rules (AC-91, AC-136)', () => {
     const A = g.cfg.teams.A.xi, B = g.cfg.teams.B.xi;
     g.add(bringIn(g.state, A[0].id)).add(bringIn(g.state, A[1].id)).add(setBowler(g.state, B[0].id));
     expect(() => playBall(g.state, { runs: 0, extra: 'nb', boundary: false, wicket: { type: 'bowled', playerOut: A[0].id } })).toThrow('on this delivery');
+    g.add(playBall(g.state, { runs: 0, extra: 'nb', boundary: false }));
+    expect(() => playBall(g.state, { runs: 0, extra: 'none', boundary: false, wicket: { type: 'bowled', playerOut: A[0].id } })).toThrow('On a free hit');
   });
 });
 

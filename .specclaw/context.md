@@ -1,6 +1,6 @@
 # Project Context
 
-_Last updated: 2026-12-30 (change 023-stats-filters)._
+_Last updated: 2026-12-30 (change 008-wicket-and-ball-details)._
 
 ## Architecture Overview
 
@@ -30,7 +30,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 - Every write goes through `lib/db/repo.ts`, which validates with the shared zod schemas and adds an outbox row.
 - A match setup is saved only with `saveSetup`; `assertMatchRules` in `repo.ts` refuses wrong teams, players and toss.
 - Match events are append-only. Undo sets `deletedAt` on the last live event.
-- The wicket rules are in one table in `lib/domain/actions.ts` (`wicketsOn`, `FIELDED`, `refuseWicket`). The panel, `playBall` and `saveAction` use it; replay does not.
+- The wicket rules are in one table in `lib/domain/actions.ts` (`wicketsOn`, `FIELDED`, `refuseWicket`). The panel, `playBall` and `saveAction` use it; replay does not refuse. The replay works out the free hit (`Innings.free`, and `Ball.free` for each ball), and `saveAction` checks new balls with it.
 - Scoring rules are checked when an action is made, not on replay, so old stored matches always open. Replay throws `MatchDataError` (match id, event `seq`) only for events that cannot be applied.
 - Version 1 stores "new batter, then swap" as two `batter_in` events. Replay must keep accepting that.
 - Forms use the same schema rules as the save, so the form never accepts what the save refuses.
@@ -53,6 +53,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Recent Decisions
 
+- 2026-12-31: Change 008: free hits are used in every match, with no setting. The note and the "All run, no boundary" switch are chosen before the ball, because a stored ball never changes.
 - 2026-12-30: Change 023: `loadCareer` gives the finished matches of a player, and the page filters them in memory (`filterKeys` in `lib/domain/career.ts`). The time of the first ball is kept with the figures (`at`). The three statistics changes are done.
 - 2026-12-30: Change 004: the career record is worked out from the finished matches each time and is never stored. Inside a Dexie transaction, await our own async functions through `inside` (`lib/db/schema.ts`), or a read can fail with "Transaction committed too early".
 - 2026-12-30: The user approved player statistics as 3 small PRs (`004-player-stats/split-plan.md`): 022 fielders, 004 career table, 023 filters and last 10 innings.

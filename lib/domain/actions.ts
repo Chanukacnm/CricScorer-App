@@ -4,7 +4,7 @@
 import { calc, liveEvents, type Innings, type State } from './engine';
 import type { BallPayload, Dismissal, EventDraft, MatchEvent, Wicket } from './types';
 
-export interface BallInput { runs: number; extra: BallPayload['extra']; boundary: boolean; wicket?: Wicket }
+export interface BallInput { runs: number; extra: BallPayload['extra']; boundary: boolean; wicket?: Wicket; commentary?: string }
 
 /** Overs one bowler may bowl. */
 export const quota = (s: State) => Math.ceil(s.cfg.overs / 5);
@@ -16,16 +16,17 @@ function open(s: State): Innings {
 
 /** The ways to get out that have a fielder. For caught and bowled it is the bowler, so none is stored. */
 export const FIELDED: readonly Dismissal[] = ['caught', 'run_out', 'stumped'];
-/** The ways to get out on this kind of delivery. */
-export const wicketsOn = (extra: BallPayload['extra']): Dismissal[] =>
-  extra === 'none' ? ['bowled', 'caught', 'caught_and_bowled', 'lbw', 'run_out', 'stumped', 'hit_wicket']
+/** The ways to get out on this kind of delivery. A free hit allows only a run out, also when it is a wide. */
+export const wicketsOn = (extra: BallPayload['extra'], free: boolean): Dismissal[] =>
+  free ? ['run_out'] : extra === 'none' ? ['bowled', 'caught', 'caught_and_bowled', 'lbw', 'run_out', 'stumped', 'hit_wicket']
     : extra === 'wd' ? ['stumped', 'run_out', 'hit_wicket'] : ['run_out'];
 
 /** Throws when a new ball has a wicket that cannot happen. Replay does not call it: older matches must open. */
-export function refuseWicket({ wicket, extra, runs, striker, bowler }: BallPayload) {
+export function refuseWicket({ wicket, extra, runs, striker, bowler }: BallPayload, free: boolean) {
   if (!wicket) return;
   const { type, playerOut, fielder } = wicket;
-  if (!wicketsOn(extra).includes(type)) throw new Error('A batter cannot get out in this way on this delivery.');
+  if (free && type !== 'run_out') throw new Error('On a free hit a batter can only be run out.');
+  if (!wicketsOn(extra, free).includes(type)) throw new Error('A batter cannot get out in this way on this delivery.');
   if (type !== 'run_out' && playerOut !== striker) throw new Error('The non-striker can only be run out.');
   if (type !== 'run_out' && runs > 0) throw new Error('Runs count with a wicket only for a run out.');
   if (fielder !== undefined && !FIELDED.includes(type)) throw new Error('This way to get out has no fielder.');
@@ -45,7 +46,7 @@ export function playBall(s: State, b: BallInput): EventDraft[] {
   const bowling = s.cfg.teams[inn.bowl], fielder = b.wicket?.fielder;
   if (fielder !== undefined && !bowling.xi.some((p) => p.id === fielder)) throw new Error('The fielder must be in the bowling side.');
   const payload: BallPayload = { ...b, striker, nonStriker, bowler: bowling.xi[inn.bw].id };
-  refuseWicket(payload);
+  refuseWicket(payload, inn.free);
   return [{ innings: s.inn.length, kind: 'ball', payload }];
 }
 
