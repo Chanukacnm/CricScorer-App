@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { legacyEvents } from '../db/legacy';
 import { Game, rows, setup, uuid } from './__tests__/kit';
-import { bowlerBlocked, bringIn, playBall, quota, setBowler, swapStrike, undoEvents } from './actions';
+import { bowlerBlocked, bringIn, FIELDED, playBall, quota, refuseWicket, setBowler, swapStrike, undoEvents, wicketsOn } from './actions';
 import { calc, cardText, chipLabel, desc, replay, type Setup, type State } from './engine';
 import * as old from './scoring';
-import type { Dismissal } from './types';
+import { DISMISSALS, EXTRAS } from './schemas';
+import type { BallPayload, Dismissal, Wicket } from './types';
 
 const NAME: Record<Dismissal, old.WicketType> = {
   bowled: 'Bowled', caught: 'Caught', caught_and_bowled: 'Caught', lbw: 'LBW', run_out: 'Run out', stumped: 'Stumped', hit_wicket: 'Hit wicket',
@@ -236,6 +237,43 @@ describe('actions refuse what is not allowed', () => {
     for (let i = 0; i < 5; i++) g.add(playBall(g.state, dot));
     expect(() => setBowler(g.state, B[1].id)).toThrow('bowled last');
     expect(quota(g.state)).toBe(2);
+  });
+});
+
+describe('wicket rules (AC-91, AC-136)', () => {
+  const [st, ns, bw, f] = [uuid(100), uuid(101), uuid(200), uuid(201)];
+  const refused = (over: Partial<BallPayload>, wicket: Partial<Wicket>) => {
+    const ball: BallPayload = { runs: 0, extra: 'none', boundary: false, striker: st, nonStriker: ns, bowler: bw, wicket: { type: 'caught', playerOut: st, ...wicket }, ...over };
+    try { refuseWicket(ball); return null; } catch (e) { return (e as Error).message; }
+  };
+
+  it('allows only the ways to get out that the delivery has', () => {
+    const allowed = Object.fromEntries(EXTRAS.map((extra) => [extra, DISMISSALS.filter((type) => refused({ extra }, { type }) === null).sort()]));
+    const all = ['bowled', 'caught', 'caught_and_bowled', 'hit_wicket', 'lbw', 'run_out', 'stumped'];
+    expect(allowed).toEqual({ none: all, wd: ['hit_wicket', 'run_out', 'stumped'], nb: ['run_out'], b: ['run_out'], lb: ['run_out'] });
+    for (const extra of EXTRAS) expect([...wicketsOn(extra)].sort()).toEqual(allowed[extra]);
+  });
+
+  it('lets only a run out have the non-striker out, or runs', () => {
+    for (const type of DISMISSALS) {
+      expect(refused({}, { type, playerOut: ns })).toBe(type === 'run_out' ? null : 'The non-striker can only be run out.');
+      expect(refused({ runs: 1 }, { type })).toBe(type === 'run_out' ? null : 'Runs count with a wicket only for a run out.');
+    }
+  });
+
+  it('takes a fielder only where there is one, and the bowler only for a run out', () => {
+    expect(DISMISSALS.filter((type) => refused({}, { type, fielder: f }) === null).sort()).toEqual([...FIELDED].sort());
+    expect(refused({}, { type: 'bowled', fielder: f })).toContain('has no fielder');
+    for (const type of ['caught', 'stumped'] as const) expect(refused({}, { type, fielder: bw })).toContain('Caught and bowled');
+    expect(refused({}, { type: 'run_out', fielder: bw })).toBeNull();
+    expect(refused({ wicket: undefined, runs: 4 }, {})).toBeNull();
+  });
+
+  it('is checked by playBall', () => {
+    const g = new Game(setup());
+    const A = g.cfg.teams.A.xi, B = g.cfg.teams.B.xi;
+    g.add(bringIn(g.state, A[0].id)).add(bringIn(g.state, A[1].id)).add(setBowler(g.state, B[0].id));
+    expect(() => playBall(g.state, { runs: 0, extra: 'nb', boundary: false, wicket: { type: 'bowled', playerOut: A[0].id } })).toThrow('on this delivery');
   });
 });
 

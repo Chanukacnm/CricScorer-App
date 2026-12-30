@@ -12,7 +12,7 @@ One PR of about 200 changed lines (cap 400). Starts after: 020.
 
 ### Wave 1
 
-- [ ] `T69` — Wicket rules, checked for the action and at save (AC-74, AC-91, AC-136, SR-24)
+- [x] `T69` — Wicket rules, checked for the action and at save (AC-74, AC-91, AC-136, SR-24)
   - Files: lib/domain/actions.ts, lib/domain/actions.test.ts, lib/domain/engine.test.ts, lib/db/matchStore.ts, lib/db/matchStore.test.ts
   - Estimate: small
   - Kind: backend

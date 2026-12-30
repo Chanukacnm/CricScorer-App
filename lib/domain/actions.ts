@@ -2,7 +2,7 @@
 // events to store. It changes nothing itself: the caller saves the events and replays.
 
 import { calc, liveEvents, type Innings, type State } from './engine';
-import type { BallPayload, EventDraft, MatchEvent, Wicket } from './types';
+import type { BallPayload, Dismissal, EventDraft, MatchEvent, Wicket } from './types';
 
 export interface BallInput { runs: number; extra: BallPayload['extra']; boundary: boolean; wicket?: Wicket }
 
@@ -13,6 +13,25 @@ function open(s: State): Innings {
   if (s.result) throw new Error('The match is over. Undo the last ball to change it.');
   return s.inn[s.inn.length - 1];
 }
+
+/** The ways to get out that have a fielder. For caught and bowled it is the bowler, so none is stored. */
+export const FIELDED: readonly Dismissal[] = ['caught', 'run_out', 'stumped'];
+/** The ways to get out on this kind of delivery. */
+export const wicketsOn = (extra: BallPayload['extra']): Dismissal[] =>
+  extra === 'none' ? ['bowled', 'caught', 'caught_and_bowled', 'lbw', 'run_out', 'stumped', 'hit_wicket']
+    : extra === 'wd' ? ['stumped', 'run_out', 'hit_wicket'] : ['run_out'];
+
+/** Throws when a new ball has a wicket that cannot happen. Replay does not call it: older matches must open. */
+export function refuseWicket({ wicket, extra, runs, striker, bowler }: BallPayload) {
+  if (!wicket) return;
+  const { type, playerOut, fielder } = wicket;
+  if (!wicketsOn(extra).includes(type)) throw new Error('A batter cannot get out in this way on this delivery.');
+  if (type !== 'run_out' && playerOut !== striker) throw new Error('The non-striker can only be run out.');
+  if (type !== 'run_out' && runs > 0) throw new Error('Runs count with a wicket only for a run out.');
+  if (fielder !== undefined && !FIELDED.includes(type)) throw new Error('This way to get out has no fielder.');
+  if (fielder === bowler && type !== 'run_out') throw new Error('The bowler cannot be this fielder. For a catch, choose "Caught and bowled".');
+}
+
 const batter = (s: State, inn: Innings, i: number) => s.cfg.teams[inn.bat].xi[i].id;
 
 export function playBall(s: State, b: BallInput): EventDraft[] {
@@ -23,12 +42,11 @@ export function playBall(s: State, b: BallInput): EventDraft[] {
   const striker = batter(s, inn, inn.st), nonStriker = batter(s, inn, inn.ns);
   if (b.wicket && b.wicket.playerOut !== striker && b.wicket.playerOut !== nonStriker)
     throw new Error('The player who is out must be one of the two batters.');
-  // Only the keeper can stump, so a stored keeper is used when no fielder is given.
-  const bowling = s.cfg.teams[inn.bowl];
-  const fielder = b.wicket?.fielder ?? (b.wicket?.type === 'stumped' ? bowling.keeper ?? undefined : undefined);
+  const bowling = s.cfg.teams[inn.bowl], fielder = b.wicket?.fielder;
   if (fielder !== undefined && !bowling.xi.some((p) => p.id === fielder)) throw new Error('The fielder must be in the bowling side.');
-  const wicket = b.wicket && { ...b.wicket, ...(fielder !== undefined && { fielder }) };
-  return [{ innings: s.inn.length, kind: 'ball', payload: { ...b, wicket, striker, nonStriker, bowler: bowling.xi[inn.bw].id } }];
+  const payload: BallPayload = { ...b, striker, nonStriker, bowler: bowling.xi[inn.bw].id };
+  refuseWicket(payload);
+  return [{ innings: s.inn.length, kind: 'ball', payload }];
 }
 
 /** Brings a batter to the empty end. When both ends are empty, the striker's end is filled first. */

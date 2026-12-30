@@ -94,8 +94,8 @@ describe('fielders and dismissal text (AC-12)', () => {
     expect(text({ type: 'stumped', fielder: b(2) }, b(2))).toBe('st †b2 b b1');
     expect(text({ type: 'caught_and_bowled' })).toBe('c & b b1');
   });
-  it('uses the stored keeper for a stumping when no fielder is given, and only for a stumping', () => {
-    expect(text({ type: 'stumped' }, b(2))).toBe('st †b2 b b1');
+  it('never guesses a fielder, also not the stored keeper (AC-74)', () => {
+    expect(text({ type: 'stumped' }, b(2))).toBe('st b b1');
     expect(text({ type: 'stumped', fielder: b(3) }, b(2))).toBe('st b3 b b1');
     expect(text({ type: 'caught' }, b(2))).toBe('ct b b1');
     expect(text({ type: 'run_out' }, b(2))).toBe('run out');

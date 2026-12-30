@@ -1,7 +1,7 @@
 // Reads a match for scoring, and saves one scorer action at a time.
 
 import Dexie from 'dexie';
-import { undoEvents } from '../domain/actions';
+import { refuseWicket, undoEvents } from '../domain/actions';
 import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
 import { playerFigures, type PlayerFigures } from '../domain/leaders';
 import { inningsScores, type InningsScore } from '../domain/standings';
@@ -143,6 +143,7 @@ export async function saveAction(matchId: string, version: number, change: Chang
       const rows = change.add.map((e) => validate('matchEvents', e));
       rows.forEach((e, i) => {
         if (e.matchId !== matchId || e.seq !== from + i || e.deletedAt !== null) throw new MatchDataError(matchId, e.seq, 'is not the next event of this match');
+        if (e.kind === 'ball') refuseWicket(e.payload);
       });
       for (const e of rows) await put(db, 'matchEvents', e, 'upsert');
       after = [...before, ...rows];
