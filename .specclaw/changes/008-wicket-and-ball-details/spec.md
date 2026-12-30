@@ -2,7 +2,7 @@
 
 **Change:** 008-wicket-and-ball-details
 **Created:** 2026-12-25
-**Status:** Draft
+**Status:** Verified
 
 ## Overview
 

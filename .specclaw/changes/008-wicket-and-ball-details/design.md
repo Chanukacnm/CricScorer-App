@@ -21,3 +21,8 @@ The shared design is in `002-match-scoring-v2/design.md`. The stored form of a b
 - An all-run 4 is no longer bold like a FOUR, and a screen reader hears "Free hit".
 - New tests: Undo clears the switch and the note, Change bowler and Swap strike keep them, the switch is off for a wide and a leg bye, and a new innings has no free hit.
 - Left as it is: a failed save, or a ball scored in another tab, clears the typed note, as it already does for a chosen extra.
+
+## After the verify
+
+- PASS. 412 unit tests, 74 browser tests at each size.
+- No browser test reads the note of a wicket again after a reload, or a note of the first innings on the Overs tab.
