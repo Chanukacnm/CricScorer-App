@@ -21,3 +21,8 @@ The shared design is in `002-match-scoring-v2/design.md`. The stored form of a w
 - Browser tests now cover a keeper who is the bowler: nobody is offered first for stumped, and the wicket cannot be confirmed until the scorer chooses.
 - Tapping the way to get out that is already chosen keeps the fielder.
 - T39 is taken out of the task list of 008.
+
+## After the verify
+
+- The first final run had one failure on the phone size, in a player page test that this change does not touch (`players.spec.ts:206`): the save waited for more than 5 seconds. The full phone set was run again on the same commit (68 of 68) and that test 10 times alone (10 of 10). A slow computer is the likely cause, not proven.
+- No test covers a match with no stored keeper. It uses the same path as a keeper who bowls, which is tested.

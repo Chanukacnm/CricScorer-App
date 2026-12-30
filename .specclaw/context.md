@@ -1,6 +1,6 @@
 # Project Context
 
-_Last updated: 2026-12-30 (change 020-tournament-leaders)._
+_Last updated: 2026-12-30 (change 022-fielders)._
 
 ## Architecture Overview
 
@@ -30,6 +30,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 - Every write goes through `lib/db/repo.ts`, which validates with the shared zod schemas and adds an outbox row.
 - A match setup is saved only with `saveSetup`; `assertMatchRules` in `repo.ts` refuses wrong teams, players and toss.
 - Match events are append-only. Undo sets `deletedAt` on the last live event.
+- The wicket rules are in one table in `lib/domain/actions.ts` (`wicketsOn`, `FIELDED`, `refuseWicket`). The panel, `playBall` and `saveAction` use it; replay does not.
 - Scoring rules are checked when an action is made, not on replay, so old stored matches always open. Replay throws `MatchDataError` (match id, event `seq`) only for events that cannot be applied.
 - Version 1 stores "new batter, then swap" as two `batter_in` events. Replay must keep accepting that.
 - Forms use the same schema rules as the save, so the form never accepts what the save refuses.
@@ -52,10 +53,11 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Recent Decisions
 
+- 2026-12-30: The user approved player statistics as 3 small PRs (`004-player-stats/split-plan.md`): 022 fielders, 004 career table, 023 filters and last 10 innings.
 - 2026-12-26: The user approved the tournament split into 7 small PRs (`003-tournaments/split-plan.md`): 015, 003, 016 to 020.
 - 2026-12-26: The user chose the order: match setup (007, 014), tournaments (003), player stats (004), then the scoring extras (008 to 013).
 - 2026-12-25: M2 is nine small changes (002, 006 to 013). The old and new engines are compared on 200 random matches until 013 removes the old one.
-- 2026-12-25: A fielder is never guessed. Only a stumping uses the stored keeper by default.
+- 2026-12-25: A fielder is never guessed. Only for a stumping the wicket panel offers the stored keeper first.
 - 2026-12-24: The platform plan was split into changes 001–005, one per milestone. 002–005 are built as smaller PRs.
 - 2026-12-24: Size waiver for M1 only.
 - 2026-12-20: Links to matches and tournaments will be public but not listed. The creator and invited co-admins can edit.
