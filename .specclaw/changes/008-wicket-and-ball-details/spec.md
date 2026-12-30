@@ -6,6 +6,8 @@
 
 ## Overview
 
+**2026-12-30:** the wicket panel with fielders (AC-12, AC-13, AC-74, and AC-91 without the free hit) moved to `022-fielders`. The free hit, the boundary switch and the note stay here.
+
 Add these to the scoring pad: a wicket panel with fielder choice, a boundary switch, free hits and an optional note for each ball. Part of milestone M2. The assumptions in `001-full-cricket-platform/spec.md` apply. New criteria are numbered from AC-63, so no number is used twice in the project.
 
 ## Approach

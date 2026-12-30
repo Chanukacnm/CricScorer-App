@@ -8,6 +8,8 @@
 
 One PR of about 300 production lines (cap 400). Starts after: 006 and 007. Every task carries its own tests.
 
+**2026-12-30:** T39 moved to `022-fielders`. Only T40 is left here.
+
 ## Tasks
 
 ### Wave 1
