@@ -1,0 +1,14 @@
+# Design: Player career record
+
+**Change:** 004-player-stats
+
+- **Figures of one match** (`playerFigures` in `lib/domain/leaders.ts`) get the fours, the maidens and a list `field` (catches, run outs, stumpings). `FIGURES_VERSION` becomes 3, so the figures of old matches are replayed once.
+- **`lib/domain/career.ts`** is pure. `career(playerId, matches)` gives the number of matches and three parts (batting, bowling, fielding), each a list of label and text. The page only shows them.
+- **Best innings and best bowling** use the same order as the leaders (`highKey`, `bestKey`). The rule "more than 0" moves from these keys to the lists of the leaders, because a career can have a highest score of 0.
+- **`lib/db/career.ts`** goes through the finished matches of the player with `countMatches`, like the points table and the leaders. The first broken match stops it.
+- **`listMatches` gets a filter `playerId`** (in the playing XI). `keepFigures` takes a match filter, so it works for a tournament and for a player.
+- **Screen:** `components/players/Career.tsx`, above the form. A grid of label and number, so 12 numbers fit on a phone without a wide table.
+- **For 010:** a match that stopped early must count. Now only a win or a tie counts (`isPlayed`).
+- **For 011:** a super over must not count.
+- **For 023:** the filters go into `loadCareer`.
+- **New dependencies:** none.
