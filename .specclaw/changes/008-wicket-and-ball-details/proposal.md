@@ -3,6 +3,8 @@
 **Created:** 2026-12-25
 **Status:** ✅ Approved (2026-12-25, whole M2 plan)
 
+**2026-12-30:** the wicket panel (fielders, run outs) was built in `022-fielders`. Left here: the free hit, the "all run, no boundary" switch and the note. The user said "Start 008".
+
 ## Problem
 
 The new engine can hold fielders, run outs on extras and all-run fours, but the scoring pad has no buttons for them.
@@ -28,7 +30,7 @@ Part of milestone M2 (item 5 of "Proposed Solution" in `001-full-cricket-platfor
 ## Impact
 
 - **Size:** bounded
-- **Estimated production lines:** about 300 (cap 400)
+- **Estimated production lines:** about 100 (cap 400)
 - **Depends on:** 006 and 007
 
 ## Open Questions
