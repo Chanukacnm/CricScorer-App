@@ -141,6 +141,16 @@ describe('AC-20, AC-27: points and order', () => {
     expect(order(['X', 'Y', 'Z'], [])).toBe('XYZ');
   });
 
+  it('level is true only when nothing but the given order decides (AC-129)', () => {
+    const level = (teams: string[], m: FinishedMatch[]) => standings(teams, rules, m).map((r) => r.level);
+    // Z, Y, X and W: the table of the head-to-head test above. X and Y have the same points and rate, but Y beat X.
+    const m = [same('Y', 'X'), same('X', 'W'), same('Z', 'Y')];
+    expect(standings(['X', 'Y'], rules, m.slice(0, 0)).map((r) => r.level)).toEqual([false, true]);
+    expect(standings(['W', 'X', 'Y', 'Z'], rules, m).slice(1, 3)).toMatchObject([{ teamId: 'Y', pts: 2, nrr: 0 }, { teamId: 'X', pts: 2, nrr: 0, level: false }]);
+    expect(level(['X', 'Y'], [same('Y', 'X'), same('X', 'Y')])).toEqual([false, true]);
+    expect(level(['X', 'Y'], [same('X', 'Y')])).toEqual([false, false]);
+  });
+
   it('a rounding error of the computer does not decide', () => {
     // Both won by 1 run, each innings of 7 balls: exactly 6/7 for both. As computer numbers they are not equal.
     const m = [won('P', inn('P', 2, 7), inn('X', 1, 7)), won('Q', inn('Q', 3, 7), inn('Y', 2, 7))];

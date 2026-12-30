@@ -40,16 +40,20 @@ export async function saveTournament(id: string | null, details: TournamentDetai
     // A team that was archived after it joined can stay.
     if ((await db.teams.bulkGet(added)).some((t) => !t || t.deletedAt !== null))
       throw new TournamentRuleError('A chosen team was archived or removed. Choose the teams again.');
+    const fixtures = stored ? await listMatches({ tournamentId: stored.id }) : [];
     if (stored && (added.length > 0 || links.length !== teamIds.length || details.format !== stored.format || row.groups !== stored.groups || row.qualifyPerGroup !== stored.qualifyPerGroup || details.overs !== stored.overs || details.ballType !== stored.ballType)) {
-      const fixtures = await listMatches({ tournamentId: stored.id });
       if (fixtures.length > 0) throw new TournamentRuleError(`The format, groups, teams, overs and ball type cannot change ${
         fixtures.some((m) => m.status !== 'scheduled') ? 'after a match has started.' : 'while there are fixtures. Remove the fixtures first.'}`);
     }
+
+    if (stored && grouped && fixtures.some((m) => m.stage === 'knockout') && (['pointsWin', 'pointsTie', 'pointsNr'] as const).some((k) => details[k] !== stored[k]))
+      throw new TournamentRuleError('The knockout is made from the points tables. To change the points, remove the knockout first.');
 
     const saved = id === null
       ? await create('tournaments', { ...row, shareId: null, shareEnabled: false })
       : await update('tournaments', id, row);
     for (const l of links) if (!teamIds.includes(l.teamId)) await archive('tournamentTeams', l.id);
+      else if (l.groupNo !== null && l.groupNo > (grouped ? groups : 0)) await update('tournamentTeams', l.id, { groupNo: null }); // its group is gone
     for (const teamId of added) await create('tournamentTeams', { tournamentId: saved.id, teamId, groupNo: null, seed: null });
     return saved.id;
   });

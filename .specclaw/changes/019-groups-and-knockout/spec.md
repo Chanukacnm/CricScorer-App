@@ -16,7 +16,7 @@ The user runs a tournament with groups first and a knockout after that. The assu
 - **FR-18 (groups part)** The user puts each team in a group. Every team plays the others of its group once or twice. Then the best teams of each group play a seeded knockout.
 - **FR-19 (per group)** Each group has its own points table with the same order rules. Knockout matches do not count in it.
 - **FR-39** When teams are level on points, net run rate and wins between them for the last place that goes through, the scorer chooses. The app never chooses.
-- **FR-40** The user makes the knockout when no group match is in progress. Matches that are not played do not count, and the page says how many. After that the group results are locked, until the knockout is removed.
+- **FR-40** The user makes the knockout when no group match is in progress. Matches that are not played do not count, and the page says how many. After that the group results and the points rules are locked, until the knockout is removed.
 
 ### Non-Functional Requirements
 
@@ -30,7 +30,7 @@ NFR-1 (offline), NFR-3 (pure functions), NFR-4 (fail loud) and NFR-6 (accessibil
 - [ ] **AC-127** The fixtures have only pairs of the same group, once or twice (unit). A fixture can change only to teams of its group (unit + e2e).
 - [ ] **AC-128** Each group shows its own table. Results of the knockout do not change the tables (unit + e2e).
 - [ ] **AC-129** The best teams of each table go to the knockout. For a full tie at the last place the page asks, and nothing is stored before the answer is complete (unit + e2e).
-- [ ] **AC-130** The knockout is refused while a group match is in progress or a table is broken. After it is made, a group result cannot be undone and a group match cannot start. When the knockout is removed, both are possible again (unit). It can be removed until its first match starts or is decided (unit).
+- [ ] **AC-130** The knockout is refused while a group match is in progress or a table is broken. After it is made, a group result cannot be undone, a group match cannot start, and the points rules cannot change. When the knockout is removed, all are possible again (unit). It can be removed until its first match starts or is decided (unit).
 
 **In every change**
 - [ ] **AC-40** Groups, fixtures and the knockout can be made with the network off (Playwright offline test).

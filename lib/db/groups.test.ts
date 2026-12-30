@@ -50,6 +50,28 @@ describe('the settings (AC-125)', () => {
     await removeFixtures(k.cup);
     await save(2, 1, 'league');
     expect(await get('tournaments', k.cup)).toMatchObject({ format: 'league', groups: 1, qualifyPerGroup: null });
+    await save(2, 1);
+    expect((await loadTournament(k.cup))!.groups).toEqual([[], []]);
+  });
+
+  it('a team of a removed group has no group, also when there are more groups again', async () => {
+    const k = await groups([2, 2, 2], 1), { tournament: t } = (await loadTournament(k.cup))!, [a, b, c, d] = k.teams;
+    const { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format } = t;
+    for (const n of [2, 3]) await saveTournament(k.cup, { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format, groups: n, qualifyPerGroup: 1 }, k.teams);
+    expect((await loadTournament(k.cup))!.groups).toEqual([[a, b], [c, d], []]);
+  });
+
+  it('the points can change until the knockout is made from them (SR-34)', async () => {
+    const k = await withFixtures([2, 2], 1), { tournament: t } = (await loadTournament(k.cup))!, [a, , c] = k.teams;
+    const { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format, groups: n, qualifyPerGroup } = t;
+    const old = { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format, groups: n, qualifyPerGroup };
+    await saveTournament(k.cup, { ...old, pointsWin: 4 }, k.teams);
+    await saveTournament(k.cup, old, k.teams);
+    await makeKnockout(k.cup, [a, c]);
+    for (const patch of [{ pointsWin: 5 }, { pointsTie: 5 }, { pointsNr: 5 }]) await refused(() => saveTournament(k.cup, { ...old, ...patch }, k.teams), 'To change the points, remove the knockout first');
+    await saveTournament(k.cup, { ...old, name: 'New name' }, k.teams);
+    await removeFixtures(k.cup, 'knockout');
+    await saveTournament(k.cup, { ...old, pointsWin: 5 }, k.teams);
   });
 });
 

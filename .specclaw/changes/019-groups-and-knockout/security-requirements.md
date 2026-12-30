@@ -10,7 +10,7 @@
 
 ## Requirements
 
-- **SR-34** `makeKnockout` works out the tables from the stored matches inside its transaction. It takes from the page only the answer for level teams, and accepts only teams from that question, exactly as many as there are free places. It refuses a broken table, a group match in progress and a second knockout. While the knockout exists, group results do not change and no group match starts. A group match has only teams of its group. Each refused action writes nothing (unit test for each). (Integrity)
+- **SR-34** `makeKnockout` works out the tables from the stored matches inside its transaction. It takes from the page only the answer for level teams, and accepts only teams from that question, exactly as many as there are free places. It refuses a broken table, a group match in progress and a second knockout. While the knockout exists, group results and the points rules do not change, and no group match starts. A group match has only teams of its group. Each refused action writes nothing (unit test for each). (Integrity)
 
 **For 005:** the server must check the same rules: the group number is 1 to `groups`, the seeds follow from the tables, and group results are locked while there is a knockout.
 
