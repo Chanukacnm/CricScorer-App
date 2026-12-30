@@ -93,7 +93,7 @@ describe('the points table from the stored balls', () => {
     await db.matches.put({ ...good, [good.teamA === ants ? 'teamA' : 'teamB']: crypto.randomUUID() });
     await refused('not in the tournament');
     await db.matches.put({ ...good, result: { kind: 'walk_over', winner: bees, reason: 'Late' } });
-    await refused('did not play the match');
+    await refused("has balls, but its result is 'walk_over'");
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 2 });
     await db.meta.clear();
     const [, ball] = (await db.matchEvents.where('matchId').equals(id).toArray()).filter((e) => e.kind === 'ball');

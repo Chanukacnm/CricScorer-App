@@ -25,7 +25,7 @@ The tournament page gets a part "Leaders" with seven lists. The user picks a lis
 ## Impact
 
 - **Size:** bounded
-- **Estimated production lines:** about 200 (cap 400)
+- **Estimated production lines:** about 330 (cap 400; storing the figures of older matches was added after the review)
 - **Depends on:** 017, 018, 019
 
 ## Open Questions

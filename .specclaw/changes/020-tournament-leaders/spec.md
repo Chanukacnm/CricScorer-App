@@ -38,6 +38,7 @@ NFR-1 (offline), NFR-2 (under 500 ms for 32 teams), NFR-3 (pure functions), NFR-
 - [ ] **AC-131** Players who are equal share a place. Equal players who are left out after the fifth are counted (unit).
 - [ ] **AC-132** Wides, no balls, byes, leg byes and run outs go to the right player: the figures are the same as on the scorecard (unit).
 - [ ] **AC-133** The lists count finished matches of every stage. Undo of the last ball takes the match out. A renamed player shows the new name (unit).
+- [ ] **AC-135** Finished matches with no saved figures, or old ones, are replayed once and their figures are stored. A broken match does not stop the others (unit).
 - [ ] **AC-134** The page shows the lists for a league and for a knockout. A list with nobody in it says so. Names link to the player (e2e).
 
 **In every change**
@@ -51,7 +52,7 @@ NFR-1 (offline), NFR-2 (under 500 ms for 32 teams), NFR-3 (pure functions), NFR-
 - [ ] **SR-35** A finished match that cannot be counted gives no lists, and the page names it (unit + e2e). Details: `security-requirements.md`.
 
 ## Edge Cases
-- No finished match: the page says that the leaders start after the first finished match.
+- No played match, or only walk-overs: the page says that the leaders start after the first finished match.
 - A player who plays for two teams in one tournament: one row, with both teams.
 - An archived player: the name shows without a link.
 - A short tournament: nobody has faced 30 balls. The list says so.

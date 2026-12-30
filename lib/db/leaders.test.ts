@@ -3,6 +3,8 @@ import { act, matchOf, newCup, play, run, start, undo } from './__tests__/kit';
 import { makeKnockout, setGroup } from './groups';
 import { chooseWinner, makeDraw } from './knockout';
 import { loadLeaders } from './leaders';
+import { FIGURES_VERSION, type Figures } from './matchStore';
+import { keepFigures } from './pointsTable';
 import { archive, get, update } from './repo';
 import { deleteDb, getDb } from './schema';
 import { makeFixtures } from './tournaments';
@@ -49,7 +51,7 @@ describe('the leaders from the stored balls (AC-133)', () => {
     const w = await newCup('knockout', ['Eels', 'Foxes']);
     await makeDraw(w.cup, w.teams);
     await chooseWinner((await matchOf(w.cup, w.teams[0], w.teams[1])).id, w.teams[0]);
-    expect(await loadLeaders(w.cup)).toMatchObject({ finished: 1, lists: { runs: { rows: [], more: 0 }, wickets: { rows: [] } } });
+    expect(await loadLeaders(w.cup)).toMatchObject({ finished: 0, lists: { runs: { rows: [], more: 0 }, wickets: { rows: [] } } });
   });
 
   it('uses the saved figures, and replays the balls when they are missing or old', async () => {
@@ -64,8 +66,31 @@ describe('the leaders from the stored balls (AC-133)', () => {
     expect(players).toBeDefined();
     await db.meta.put({ key, value: { ...before, v: 1 } });
     expect(await loadLeaders(l.cup)).toEqual(all);
+    // Figures of another state of the match are not used.
+    const wrong = { ...(value as Figures), players: { bat: [], bowl: [] } };
+    for (const old of [{ rev: 1 }, { result: { kind: 'tie', text: 'Match tied' } }]) {
+      await db.meta.put({ key, value: { ...wrong, ...old } });
+      expect(await loadLeaders(l.cup), Object.keys(old)[0]).toEqual(all);
+    }
     await db.meta.delete(key);
     expect(await loadLeaders(l.cup)).toEqual(all);
+  });
+
+  it('stores missing and old figures once, and leaves a broken match alone', async () => {
+    const l = await newCup('league', ['Ants', 'Bees', 'Cats']), db = getDb(), [ants, bees, cats] = l.teams;
+    await makeFixtures(l.cup, false);
+    const [one, two, bad] = [await play(l, ants, bees), await play(l, bees, cats), await play(l, ants, cats)];
+    const rows = await db.meta.bulkGet([one, two].map((id) => `figures:${id}`));
+    await db.meta.delete(`figures:${one}`);
+    await db.meta.put({ key: `figures:${two}`, value: { ...(rows[1]!.value as Figures), v: FIGURES_VERSION - 1 } });
+    await db.meta.delete(`figures:${bad}`);
+    await db.matches.update(bad, { result: { kind: 'tie', text: 'Match tied' } });
+    await keepFigures(l.cup);
+    expect(await db.meta.bulkGet([one, two].map((id) => `figures:${id}`))).toEqual(rows);
+    expect(await db.meta.get(`figures:${bad}`)).toBeUndefined();
+    const put = vi.spyOn(db.meta, 'put');
+    await keepFigures(l.cup);
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('SR-35: names a finished match that cannot be counted, and gives no lists', async () => {
@@ -84,6 +109,13 @@ describe('the leaders from the stored balls (AC-133)', () => {
     await refused('not the result of its balls');
     await db.matches.put({ ...good, teamA: crypto.randomUUID() });
     await refused('is not in the tournament');
+    // A played match cannot lose its figures by a stored result that has none.
+    await db.matches.put({ ...good, result: { kind: 'walk_over', winner: good.teamA, reason: 'Late' } });
+    await refused("has balls, but its result is 'walk_over'");
+    const key = `figures:${id}`, saved = (await db.meta.get(key))!, figures = saved.value as Figures;
+    await db.meta.put({ key, value: { ...figures, players: { ...figures.players, bat: [{ ...figures.players.bat[0], team: 'x' }] } } });
+    await refused('for a team that did not play');
+    await db.meta.put(saved);
     await db.players.delete(player.id);
     await refused(`player ${player.id} not found`);
     expect(await loadLeaders(l.cup)).toMatchObject({ finished: 1 });

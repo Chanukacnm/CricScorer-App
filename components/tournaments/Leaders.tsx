@@ -17,7 +17,7 @@ export default function Leaders({ tournamentId, teams }: { tournamentId: string;
     const { id, teamA, teamB } = data.broken;
     body = (
       <p className="errbar" role="alert">
-        The leaders cannot be shown, because the record of one match is broken: <Link href={`/match?id=${id}`}>{name(teamA)} v {name(teamB)}</Link>
+        The leaders cannot be shown, because the record of one match is broken: <Link href={`/match?id=${encodeURIComponent(id)}`}>{name(teamA)} v {name(teamB)}</Link>
       </p>
     );
   } else if (data?.finished === 0) body = <p className="note">The leaders start after the first finished match.</p>;
@@ -31,6 +31,7 @@ export default function Leaders({ tournamentId, teams }: { tournamentId: string;
         </select>
         {rows.length === 0 ? <p className="note">{LEADER_LISTS[list].none}</p> : (
           <table className="leaders" aria-label={LEADER_LISTS[list].title}>
+            <thead><tr><th scope="col">No.</th><th scope="col">Player</th><th scope="col">Figures</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const p = data.people.get(r.id)!;

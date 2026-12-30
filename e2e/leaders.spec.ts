@@ -3,7 +3,7 @@ import { breakResult, installOffline, newCup, press, readyToScore, scoreMatch, s
 
 const LONG = 'Wolverhampton'.repeat(3) + 'W', ODD = '<img src=x onerror=alert(1)>', START = 'The leaders start after the first finished match.';
 const part = (page: Page) => page.getByRole('region', { name: 'Leaders' });
-const rows = (page: Page, list: string) => part(page).getByRole('table', { name: list, exact: true }).getByRole('row').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)));
+const rows = (page: Page, list: string) => part(page).getByRole('table', { name: list, exact: true }).locator('tbody tr').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent)));
 /** Parts whose text is wider than their place: it would be cut off. */
 const cutOff = (page: Page) => page.locator('main *').evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().right > innerWidth || (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && e.tagName !== 'SELECT')).map((e) => `${e.tagName}.${e.className}`));
 
@@ -48,6 +48,15 @@ test('the lists of a league, offline too (AC-134, AC-40, AC-58)', async ({ page,
   expect(await rows(page, 'Most runs')).toEqual(runs);
   await part(page).getByRole('link', { name: `${odd} One` }).click();
   await expect(page.getByRole('heading', { name: `${odd} One` })).toBeVisible();
+
+  // An archived player keeps the place, without a link.
+  await press(page, 'Archive player');
+  await press(page, 'Yes, archive');
+  await expect(page).toHaveURL(/\/players$/);
+  await page.goto(cup);
+  await expect(part(page).getByRole('table')).toBeVisible();
+  expect(await rows(page, 'Most runs')).toEqual(runs);
+  await expect(part(page).getByRole('table').getByRole('link')).toHaveCount(2);
 });
 
 test('the lists of a knockout, and a broken match is named (AC-134, SR-35)', async ({ page }) => {

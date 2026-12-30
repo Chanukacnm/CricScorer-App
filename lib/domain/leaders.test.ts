@@ -40,6 +40,11 @@ describe('AC-29: the seven lists, worked out by hand', () => {
     expect(show('high', match([bat('A', 9, 9), bat('B', 9, 8)]))).toEqual(['1 B 9 (8 balls)', '2 A 9 (9 balls)']);
   });
 
+  it('the best innings and the best spell can come in a later match', () => {
+    const m = [match([bat('A', 5, 9)], [bowl('P', 1, 9, 6)]), match([bat('A', 8, 9)], [bowl('P', 2, 9, 6)]), match([bat('A', 7, 9)], [bowl('P', 1, 0, 6)])];
+    expect([show('high', ...m), show('best', ...m)]).toEqual([['1 A 8 (9 balls)'], ['1 P 2/9 (1.0 ov)']]);
+  });
+
   it('nobody: every list is empty', () => {
     for (const top of [...Object.values(lists()), ...Object.values(lists(match([bat('A', 0, 1)], [bowl('B', 0, 0, 1)])))]) expect(top).toEqual({ rows: [], more: 0 });
   });
