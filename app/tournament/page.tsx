@@ -5,15 +5,16 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BALL_LABELS } from '@/components/match-setup/TeamStep';
 import FixtureList from '@/components/tournaments/FixtureList';
+import Leaders from '@/components/tournaments/Leaders';
 import PointsTable from '@/components/tournaments/PointsTable';
 import TournamentForm, { FORMATS } from '@/components/tournaments/TournamentForm';
 import { count, dates } from '@/components/tournaments/TournamentList';
-import { useTournament } from '@/lib/db/hooks';
+import { useFiguresKept, useTournament } from '@/lib/db/hooks';
 import { archive } from '@/lib/db/repo';
 
 function TournamentPage() {
   const router = useRouter();
-  const data = useTournament(useSearchParams().get('id'));
+  const id = useSearchParams().get('id'), data = useTournament(id), kept = useFiguresKept(id);
   const [mode, setMode] = useState<'view' | 'edit' | 'archive'>('view');
   const [error, setError] = useState('');
 
@@ -41,7 +42,12 @@ function TournamentPage() {
           {grouped && <p className="note">{t.groups} groups. Go through from each group: {t.qualifyPerGroup}</p>}
           {t.format !== 'knockout' && <p className="note">Points: win {t.pointsWin}, tie {t.pointsTie}, no result {t.pointsNr}</p>}
           {(t.format === 'knockout' || (grouped && matches.length > 0)) && <FixtureList {...data} knockout />}
-          {t.format !== 'knockout' && <PointsTable tournamentId={t.id} teams={teams} />}
+          {kept ? (
+            <>
+              {t.format !== 'knockout' && <PointsTable tournamentId={t.id} teams={teams} />}
+              <Leaders tournamentId={t.id} teams={teams} />
+            </>
+          ) : <p className="note">Working out the figures of the matches…</p>}
           <section className="card mt" aria-labelledby="teams-h">
             <h3 id="teams-h">Teams ({teams.length})</h3>
             <ul>

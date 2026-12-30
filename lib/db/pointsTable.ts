@@ -1,9 +1,11 @@
 // The points tables of a tournament, worked out from its finished matches each time.
 import Dexie from 'dexie';
-import { MatchDataError } from '../domain/engine';
-import { inningsScores, standings, type FinishedMatch, type Standing } from '../domain/standings';
+import { liveEvents, MatchDataError } from '../domain/engine';
+import type { PlayerFigures } from '../domain/leaders';
+import { standings, type FinishedMatch, type Standing } from '../domain/standings';
 import type { Match, MatchResult } from '../domain/types';
-import { FIGURES_VERSION, figuresKey, readEvents, readState, type Figures } from './matchStore';
+import { FIGURES_VERSION, figuresKey, figuresOf, readEvents, readState, type Figures } from './matchStore';
+import { listMatches } from './repo';
 import { getDb } from './schema';
 import { loadTournament } from './tournaments';
 
@@ -14,16 +16,61 @@ export type PointsTable = { groups: Standing[][]; finished: number } | { broken:
 const sameResult = (a: MatchResult | null, b: MatchResult) =>
   a?.kind === b.kind && ('winner' in a ? a.winner : null) === ('winner' in b ? b.winner : null);
 
-async function finishedMatch(match: Match): Promise<FinishedMatch> {
-  const { teamA, teamB, result } = match;
-  if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
-  if (result.kind !== 'win' && result.kind !== 'tie') return { teamA, teamB, result, innings: [] };
-  // Any later change of the match, such as Undo, gives it a new rev. Then its balls are replayed.
-  const saved = (await getDb().meta.get(figuresKey(match.id)))?.value as Figures | undefined;
-  if (saved?.v === FIGURES_VERSION && saved.rev === match.rev && sameResult(saved.result, result)) return { teamA, teamB, result, innings: saved.innings };
+/** A finished match with the figures of its players. */
+export type CountedMatch = FinishedMatch & { players: PlayerFigures };
+
+/** Any later change of the match, such as Undo, gives it a new rev. Then its balls are replayed. */
+const isCurrent = (f: Figures | undefined, m: Match, result: MatchResult) => f?.v === FIGURES_VERSION && f.rev === m.rev && sameResult(f.result, result);
+const played = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
+
+async function replayed(match: Match, result: MatchResult) {
   const s = await readState(match, await readEvents(match.id));
   if (!sameResult(s.result, result)) throw new MatchDataError(match.id, null, 'the stored result is not the result of its balls');
-  return { teamA, teamB, result, innings: inningsScores(s) };
+  return figuresOf(s);
+}
+
+/** The saved figures of each match, in one read. */
+const savedFigures = async (matches: Match[]) =>
+  (await getDb().meta.bulkGet(matches.map((m) => figuresKey(m.id)))).map((row) => row?.value as Figures | undefined);
+
+/** Stores the figures of finished matches that have none, or old ones, once. Replaying a big league at each visit takes seconds. */
+export async function keepFigures(tournamentId: string): Promise<void> {
+  const db = getDb(), matches = (await listMatches({ tournamentId })).filter((m) => played(m.result));
+  const saved = await savedFigures(matches);
+  for (const { id } of matches.filter((m, i) => !isCurrent(saved[i], m, m.result!))) {
+    // One short transaction for each match, so that scoring in another tab does not wait.
+    await db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.meta], async () => {
+      const m = await db.matches.get(id);
+      if (!m?.result || !played(m.result)) return;
+      await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await replayed(m, m.result)) } satisfies Figures });
+    }).catch((e) => { if (!(e instanceof MatchDataError)) throw e; }); // the tables name a broken match
+  }
+}
+
+async function finishedMatch(match: Match, saved: Figures | undefined): Promise<CountedMatch> {
+  const { teamA, teamB, result } = match;
+  if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
+  if (!played(result)) {
+    if (liveEvents(await readEvents(match.id)).some((e) => e.kind === 'ball')) throw new MatchDataError(match.id, null, `has balls, but its result is '${result.kind}'`);
+    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [] } };
+  }
+  if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players };
+  return { teamA, teamB, result, ...(await replayed(match, result)) };
+}
+
+/** Counts the finished matches one by one. Returns the first one that cannot be counted, or null. */
+export async function countMatches(matches: Match[], what: string, count: (m: Match, one: CountedMatch) => unknown): Promise<Match | null> {
+  const done = matches.filter((m) => m.status !== 'scheduled' && m.status !== 'live'), saved = await savedFigures(done);
+  for (const [i, m] of done.entries()) {
+    try {
+      await count(m, await finishedMatch(m, saved[i]));
+    } catch (e) {
+      if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
+      console.error(`CricScorer: this match cannot be counted in the ${what}`, m.id, e);
+      return m;
+    }
+  }
+  return null;
 }
 
 /** Null when the tournament does not exist or was archived. */
@@ -33,19 +80,11 @@ export async function loadPointsTable(tournamentId: string): Promise<PointsTable
     const found = await loadTournament(tournamentId);
     if (!found) return null;
     const done: FinishedMatch[][] = found.groups.map(() => []);
-    for (const m of found.matches) {
-      if (m.status === 'scheduled' || m.status === 'live' || m.stage === 'knockout') continue;
+    const broken = await countMatches(found.matches.filter((m) => m.stage !== 'knockout'), 'points table', (m, one) => {
       const group = (m.groupNo ?? 1) - 1;
-      try {
-        const one = await finishedMatch(m);
-        standings(found.groups[group], found.tournament, [one]); // refuses a wrong team, winner or innings while the match is known
-        done[group].push(one);
-      } catch (e) {
-        if (e instanceof Dexie.DexieError) throw e; // the database failed, not this match
-        console.error('CricScorer: this match cannot be counted in the points table', m.id, e);
-        return { broken: m };
-      }
-    }
-    return { groups: found.groups.map((ids, i) => standings(ids, found.tournament, done[i])), finished: done.flat().length };
+      standings(found.groups[group], found.tournament, [one]); // refuses a wrong team, winner or innings while the match is known
+      done[group].push(one);
+    });
+    return broken ? { broken } : { groups: found.groups.map((ids, i) => standings(ids, found.tournament, done[i])), finished: done.flat().length };
   });
 }

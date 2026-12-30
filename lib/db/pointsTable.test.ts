@@ -39,7 +39,7 @@ describe('the points table from the stored balls', () => {
   it('reads the figures saved with the last ball, and replays the balls when they are missing or old', async () => {
     const l = await league(), id = await play(l, l.teams[0], l.teams[1]), db = getDb();
     const table = await loadPointsTable(l.cup), key = `figures:${id}`, saved = (await db.meta.get(key))!;
-    expect(saved.value).toEqual({ v: FIGURES_VERSION, rev: (await get('matches', id))!.rev, result: { kind: 'win', winner: l.teams[1], text: 'Bees won by 1 wicket' }, innings: [{ team: l.teams[0], runs: 6, balls: 6 }, { team: l.teams[1], runs: 7, balls: 2 }] });
+    expect(saved.value).toEqual({ v: FIGURES_VERSION, rev: (await get('matches', id))!.rev, result: { kind: 'win', winner: l.teams[1], text: 'Bees won by 1 wicket' }, innings: [{ team: l.teams[0], runs: 6, balls: 6 }, { team: l.teams[1], runs: 7, balls: 2 }], players: { bat: expect.any(Array), bowl: expect.any(Array) } });
     // Without its balls: the saved figures are enough.
     const balls = await db.matchEvents.toArray();
     await db.matchEvents.clear();
@@ -93,7 +93,7 @@ describe('the points table from the stored balls', () => {
     await db.matches.put({ ...good, [good.teamA === ants ? 'teamA' : 'teamB']: crypto.randomUUID() });
     await refused('not in the tournament');
     await db.matches.put({ ...good, result: { kind: 'walk_over', winner: bees, reason: 'Late' } });
-    await refused('did not play the match');
+    await refused("has balls, but its result is 'walk_over'");
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 2 });
     await db.meta.clear();
     const [, ball] = (await db.matchEvents.where('matchId').equals(id).toArray()).filter((e) => e.kind === 'ball');

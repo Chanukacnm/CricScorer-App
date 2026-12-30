@@ -2,8 +2,10 @@
 // A hook returns undefined while loading; single-record hooks return null when
 // the record does not exist.
 
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { loadPointsTable } from './pointsTable';
+import { loadLeaders } from './leaders';
+import { keepFigures, loadPointsTable } from './pointsTable';
 import {
   get,
   listEvents,
@@ -44,6 +46,22 @@ export const useTournaments = () => useLiveQuery(() => listTournaments(), []);
 export const useTournament = (id: string | null) => useLiveQuery(() => (id ? loadTournament(id) : null), [id]);
 
 export const usePointsTable = (tournamentId: string) => useLiveQuery(() => loadPointsTable(tournamentId), [tournamentId]);
+
+/** False while the figures of matches from an older version are stored. The tables would replay them all before that. */
+export function useFiguresKept(id: string | null): boolean {
+  const [kept, setKept] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let shown = true;
+    keepFigures(id)
+      .catch((e) => console.error('CricScorer: could not store the figures of the matches', id, e)) // slower, but the tables still work
+      .finally(() => { if (shown) setKept(id); });
+    return () => { shown = false; };
+  }, [id]);
+  return kept === id;
+}
+
+export const useLeaders = (tournamentId: string) => useLiveQuery(() => loadLeaders(tournamentId), [tournamentId]);
 
 /** Active teams a player belongs to, sorted by name. */
 export const usePlayerTeams = (playerId: string | null) =>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { installOffline, newCup, press, readyToScore, scoreMatch, startFixture } from './helpers';
+import { breakResult, installOffline, newCup, press, readyToScore, scoreMatch, startFixture } from './helpers';
 
 const LIONS = 'Red Lions', LONG = 'Wolverhampton'.repeat(3) + 'W', ODD = '<img src=x onerror=alert(1)>';
 const table = (page: Page) => page.getByRole('table', { name: 'Points table' });
@@ -60,21 +60,11 @@ test('a finished match with a broken record is named, and there is no table (AC-
   const { match } = await played(page);
   await expect(table(page)).toBeVisible();
   const id = new URL(match).searchParams.get('id')!;
-  await page.evaluate((matchId) => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open('CricScorerDB');
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction('matches', 'readwrite'), store = tx.objectStore('matches');
-      const row = store.get(matchId);
-      row.onsuccess = () => store.put({ ...row.result, result: { kind: 'tie', text: 'Match tied' } });
-      tx.oncomplete = () => { open.result.close(); resolve(); };
-      tx.onerror = () => reject(tx.error);
-    };
-  }), id);
+  await breakResult(page, id);
   await page.reload();
   const alert = page.getByRole('region', { name: 'Points table' }).getByRole('alert');
   await expect(alert).toContainText('the record of one match is broken');
-  expect(await tooWide(page, 'html, .errbar')).toEqual([0, 0]);
+  expect(await tooWide(page, 'html, .errbar')).toEqual([0, 0, 0]); // the leaders name the match too
   await expect(alert.getByRole('link')).toHaveAttribute('href', `/match?id=${id}`);
   await expect(table(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Fixtures (1)' })).toBeVisible();

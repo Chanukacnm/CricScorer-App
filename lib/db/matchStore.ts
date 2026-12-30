@@ -3,6 +3,7 @@
 import Dexie from 'dexie';
 import { undoEvents } from '../domain/actions';
 import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
+import { playerFigures, type PlayerFigures } from '../domain/leaders';
 import { inningsScores, type InningsScore } from '../domain/standings';
 import type { EventDraft, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
 import { assertCanChange, assertReady, fillBracket } from './knockout';
@@ -39,10 +40,11 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
   return events.map((e) => (gone.has(e.id) ? { ...e, deletedAt: ts, updatedAt: ts, rev: e.rev + 1 } : e));
 }
 
-/** Add 1 when inningsScores() would give other numbers for an old match: then its balls are replayed. */
-export const FIGURES_VERSION = 1;
+/** Add 1 when figuresOf() would give other numbers for an old match: then its balls are replayed. */
+export const FIGURES_VERSION = 2;
 /** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
-export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[] }
+export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[]; players: PlayerFigures }
+export const figuresOf = (s: State) => ({ innings: inningsScores(s), players: playerFigures(s) });
 export const figuresKey = (matchId: string) => `figures:${matchId}`;
 
 /** The score of a match from its stored events. */
@@ -151,7 +153,7 @@ export async function saveAction(matchId: string, version: number, change: Chang
     if (match.status !== status) {
       if (match.status === 'completed') await assertCanChange(match);
       const { rev } = await update('matches', matchId, { status, result });
-      if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, innings: inningsScores(state) } satisfies Figures });
+      if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, ...figuresOf(state) } satisfies Figures });
       if (match.tournamentId && match.stage === 'knockout') await fillBracket(match.tournamentId);
     }
     return versionOf(after);
