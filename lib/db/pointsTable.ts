@@ -5,7 +5,7 @@ import type { PlayerFigures } from '../domain/leaders';
 import { standings, type FinishedMatch, type Standing } from '../domain/standings';
 import type { Match, MatchResult } from '../domain/types';
 import { FIGURES_VERSION, figuresKey, figuresOf, readEvents, readState, type Figures } from './matchStore';
-import { listMatches } from './repo';
+import { listMatches, type MatchFilter } from './repo';
 import { getDb } from './schema';
 import { loadTournament } from './tournaments';
 
@@ -21,7 +21,7 @@ export type CountedMatch = FinishedMatch & { players: PlayerFigures };
 
 /** Any later change of the match, such as Undo, gives it a new rev. Then its balls are replayed. */
 const isCurrent = (f: Figures | undefined, m: Match, result: MatchResult) => f?.v === FIGURES_VERSION && f.rev === m.rev && sameResult(f.result, result);
-const played = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
+export const isPlayed = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
 
 async function replayed(match: Match, result: MatchResult) {
   const s = await readState(match, await readEvents(match.id));
@@ -34,14 +34,14 @@ const savedFigures = async (matches: Match[]) =>
   (await getDb().meta.bulkGet(matches.map((m) => figuresKey(m.id)))).map((row) => row?.value as Figures | undefined);
 
 /** Stores the figures of finished matches that have none, or old ones, once. Replaying a big league at each visit takes seconds. */
-export async function keepFigures(tournamentId: string): Promise<void> {
-  const db = getDb(), matches = (await listMatches({ tournamentId })).filter((m) => played(m.result));
+export async function keepFigures(filter: MatchFilter): Promise<void> {
+  const db = getDb(), matches = (await listMatches(filter)).filter((m) => isPlayed(m.result));
   const saved = await savedFigures(matches);
   for (const { id } of matches.filter((m, i) => !isCurrent(saved[i], m, m.result!))) {
     // One short transaction for each match, so that scoring in another tab does not wait.
     await db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.meta], async () => {
       const m = await db.matches.get(id);
-      if (!m?.result || !played(m.result)) return;
+      if (!m?.result || !isPlayed(m.result)) return;
       await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await replayed(m, m.result)) } satisfies Figures });
     }).catch((e) => { if (!(e instanceof MatchDataError)) throw e; }); // the tables name a broken match
   }
@@ -50,9 +50,9 @@ export async function keepFigures(tournamentId: string): Promise<void> {
 async function finishedMatch(match: Match, saved: Figures | undefined): Promise<CountedMatch> {
   const { teamA, teamB, result } = match;
   if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
-  if (!played(result)) {
+  if (!isPlayed(result)) {
     if (liveEvents(await readEvents(match.id)).some((e) => e.kind === 'ball')) throw new MatchDataError(match.id, null, `has balls, but its result is '${result.kind}'`);
-    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [] } };
+    return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [], field: [] } };
   }
   if (saved && isCurrent(saved, match, result)) return { teamA, teamB, result, innings: saved.innings, players: saved.players };
   return { teamA, teamB, result, ...(await replayed(match, result)) };

@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { loadCareer } from './career';
 import { loadLeaders } from './leaders';
 import { keepFigures, loadPointsTable } from './pointsTable';
 import {
@@ -47,21 +48,23 @@ export const useTournament = (id: string | null) => useLiveQuery(() => (id ? loa
 
 export const usePointsTable = (tournamentId: string) => useLiveQuery(() => loadPointsTable(tournamentId), [tournamentId]);
 
-/** False while the figures of matches from an older version are stored. The tables would replay them all before that. */
-export function useFiguresKept(id: string | null): boolean {
+/** False while the figures of matches from an older version are stored. The tables and the career would replay them all before that. */
+export function useFiguresKept(of: 'tournamentId' | 'playerId', id: string | null): boolean {
   const [kept, setKept] = useState<string | null>(null);
   useEffect(() => {
     if (!id) return;
     let shown = true;
-    keepFigures(id)
-      .catch((e) => console.error('CricScorer: could not store the figures of the matches', id, e)) // slower, but the tables still work
+    keepFigures({ [of]: id })
+      .catch((e) => console.error('CricScorer: could not store the figures of the matches', id, e)) // slower, but the figures still show
       .finally(() => { if (shown) setKept(id); });
     return () => { shown = false; };
-  }, [id]);
+  }, [of, id]);
   return kept === id;
 }
 
 export const useLeaders = (tournamentId: string) => useLiveQuery(() => loadLeaders(tournamentId), [tournamentId]);
+
+export const useCareer = (playerId: string) => useLiveQuery(() => loadCareer(playerId), [playerId]);
 
 /** Active teams a player belongs to, sorted by name. */
 export const usePlayerTeams = (playerId: string | null) =>

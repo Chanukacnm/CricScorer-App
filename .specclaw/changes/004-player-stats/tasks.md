@@ -17,7 +17,7 @@ One PR of about 200 changed lines (cap 400). Starts after: 022.
   - Estimate: medium
   - Kind: backend
 
-- [ ] `T70` — The career from the stored matches (AC-138, AC-139, SR-36)
+- [x] `T70` — The career from the stored matches (AC-138, AC-139, SR-36)
   - Files: lib/db/career.ts, lib/db/career.test.ts, lib/db/pointsTable.ts, lib/db/pointsTable.test.ts, lib/db/leaders.test.ts, lib/db/matchStore.ts, lib/db/repo.ts, lib/db/hooks.ts, app/tournament/page.tsx
   - Estimate: small
   - Kind: backend

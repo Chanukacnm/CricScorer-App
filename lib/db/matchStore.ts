@@ -41,7 +41,7 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
 }
 
 /** Add 1 when figuresOf() would give other numbers for an old match: then its balls are replayed. */
-export const FIGURES_VERSION = 2;
+export const FIGURES_VERSION = 3;
 /** Figures of a finished match, kept on this device only: a big league has too many balls to read each time. */
 export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[]; players: PlayerFigures }
 export const figuresOf = (s: State) => ({ innings: inningsScores(s), players: playerFigures(s) });
