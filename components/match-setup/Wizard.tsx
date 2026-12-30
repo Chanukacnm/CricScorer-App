@@ -27,14 +27,15 @@ function current(s: SideDraft, squad: SquadEntry[] | undefined): SideDraft {
 }
 
 /** Sets up a match in three steps. `match` is a match that was saved for later, `cup` is its tournament. */
-export default function Wizard({ match, cup }: { match?: Match; cup?: { tournament: Tournament; teams: Team[] } }) {
+export default function Wizard({ match, cup }: { match?: Match; cup?: { tournament: Tournament; teams: Team[]; groups: string[][] } }) {
   const router = useRouter();
   const [typed, setTyped] = useState<Draft>(() => toDraft(match));
   const [step, setStep] = useState<Step>(match && !cup ? 'xi' : 'teams'); // a fixture still needs its date and ground
   const [adding, setAdding] = useState<{ what: 'team' | 'player' | 'names'; side: TeamKey } | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const active = useTeams(), teams = cup?.teams ?? active;
+  const active = useTeams(), group = match?.groupNo && cup?.groups[match.groupNo - 1];
+  const teams = group ? cup?.teams.filter((t) => group.includes(t.id)) : (cup?.teams ?? active);
   const home = cup ? `/tournament?id=${cup.tournament.id}` : '/';
   const squads = { A: useSquad(typed.A.team || null), B: useSquad(typed.B.team || null) };
   const names = { A: useTeam(typed.A.team || null)?.name ?? 'Team 1', B: useTeam(typed.B.team || null)?.name ?? 'Team 2' };

@@ -2,13 +2,13 @@
 import { expect } from 'vitest';
 import { playBall, setBowler, undoEvents, type BallInput } from '../../domain/actions';
 import type { State } from '../../domain/engine';
-import type { EventDraft, TournamentFormat } from '../../domain/types';
-import { loadMatch, saveAction, saveSetup, toRows } from '../matchStore';
+import type { EventDraft, Match, TournamentFormat } from '../../domain/types';
+import { loadMatch, saveAction, saveSetup, toRows, type MatchSetup } from '../matchStore';
 import { create, get, listMatches } from '../repo';
 import { saveTournament } from '../tournaments';
 
 /** A tournament of 1 over. The players of a team are "<team> One" and "<team> Two". */
-export async function newCup(format: TournamentFormat, names: string[]) {
+export async function newCup(format: TournamentFormat, names: string[], groups: { groups?: number; qualifyPerGroup?: number } = {}) {
   const teams: string[] = [], players = new Map<string, string[]>();
   for (const name of names) {
     const { id } = await create('teams', { name, shortName: 'TM', colour: '#112233', logoPath: null });
@@ -17,7 +17,7 @@ export async function newCup(format: TournamentFormat, names: string[]) {
     teams.push(id);
     players.set(id, xi);
   }
-  const cup = await saveTournament(null, { name: 'Cup', format, startsOn: '2027-01-10', endsOn: null, ballType: 'tennis', overs: 1, pointsWin: 3, pointsTie: 1, pointsNr: 1 }, teams);
+  const cup = await saveTournament(null, { name: 'Cup', format, startsOn: '2027-01-10', endsOn: null, ballType: 'tennis', overs: 1, pointsWin: 3, pointsTie: 1, pointsNr: 1, ...groups }, teams);
   return { cup, teams, players };
 }
 export type Cup = Awaited<ReturnType<typeof newCup>>;
@@ -39,6 +39,10 @@ export async function undo(id: string) {
 
 export const matchOf = async (cup: string, x: string, y: string) =>
   (await listMatches({ tournamentId: cup })).find((m) => [m.teamA, m.teamB].every((t) => t === x || t === y))!;
+
+/** The setup of a match as it is stored. */
+export const setupOf = ({ teamA, teamB, overs, ballType, ground, startsAt, tossWinner, tossDecision, xiA, xiB, captainA, captainB, keeperA, keeperB }: Match): MatchSetup =>
+  ({ teamA, teamB, overs, ballType, ground, startsAt, tossWinner, tossDecision, xiA, xiB, captainA, captainB, keeperA, keeperB });
 
 /** Sets up and starts the match of two teams. `first` bats. */
 export async function start({ cup, players }: Cup, first: string, second: string) {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Match } from '../domain/types';
-import { act, matchOf, newCup, play, run, start, undo } from './__tests__/kit';
+import { act, matchOf, newCup, play, run, setupOf, start, undo } from './__tests__/kit';
 import { chooseWinner, makeDraw, swapTeams } from './knockout';
 import { loadMatch, saveAction, saveSetup, type MatchSetup } from './matchStore';
 import { archive, get, listMatches, RecordNotFoundError, update } from './repo';
@@ -28,8 +27,6 @@ async function refused(work: () => Promise<unknown>, why: string | (new (...a: n
   await expect(work()).rejects.toThrow(why);
   expect(await stored()).toEqual(before);
 }
-const setupOf = ({ teamA, teamB, overs, ballType, ground, startsAt, tossWinner, tossDecision, xiA, xiB, captainA, captainB, keeperA, keeperB }: Match): MatchSetup =>
-  ({ teamA, teamB, overs, ballType, ground, startsAt, tossWinner, tossDecision, xiA, xiB, captainA, captainB, keeperA, keeperB });
 
 describe('the draw (AC-117)', () => {
   it('stores the seeds and makes each match whose two teams are known', async () => {
@@ -60,7 +57,7 @@ describe('the draw (AC-117)', () => {
     expect(taps.map((t) => t.status)).toEqual(['fulfilled', 'rejected']);
     expect(await pairs(k)).toEqual([[1, 1, 1, 2]]);
     const { tournament: t } = (await loadTournament(k.cup))!, { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr } = t;
-    await refused(() => saveTournament(k.cup, { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format: 'league' }, k.teams), 'The format, teams, overs');
+    await refused(() => saveTournament(k.cup, { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format: 'league' }, k.teams), 'The format, groups, teams, overs');
     await removeFixtures(k.cup);
     await saveTournament(k.cup, { name, startsOn, endsOn, ballType, overs, pointsWin, pointsTie, pointsNr, format: 'league' }, k.teams);
     await refused(() => makeDraw(k.cup, k.teams), 'The format of this tournament has changed');

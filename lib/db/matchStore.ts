@@ -5,7 +5,7 @@ import { undoEvents } from '../domain/actions';
 import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
 import { inningsScores, type InningsScore } from '../domain/standings';
 import type { EventDraft, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
-import { assertNextNotStarted, assertReady, fillBracket } from './knockout';
+import { assertCanChange, assertReady, fillBracket } from './knockout';
 import { StaleMatchError } from './legacy';
 import { create, get, MatchRuleError, now, put, RecordNotFoundError, update, validate, type NewRow } from './repo';
 import { getDb } from './schema';
@@ -107,10 +107,10 @@ export async function saveSetup(id: string | null, setup: MatchSetup, status: 's
         throw new MatchRuleError('The tournament sets the overs and the ball type.');
       if (![setup.teamA, setup.teamB].every((t) => found.teams.some((x) => x.id === t)))
         throw new MatchRuleError('Both teams must be in the tournament.');
-      if (stored.stage === 'knockout') {
-        if (setup.teamA !== stored.teamA || setup.teamB !== stored.teamB) throw new MatchRuleError('The draw sets the teams of this match. It may have changed: open the match again.');
-        if (status === 'live') await assertReady(stored);
-      }
+      if (stored.groupNo !== null && ![setup.teamA, setup.teamB].every((t) => found.groups[stored.groupNo! - 1].includes(t)))
+        throw new MatchRuleError('Both teams must be in the group of this match.');
+      if (stored.stage === 'knockout' && (setup.teamA !== stored.teamA || setup.teamB !== stored.teamB)) throw new MatchRuleError('The draw sets the teams of this match. It may have changed: open the match again.');
+      if (status === 'live') await assertReady(stored);
     }
     return (await update('matches', id, { ...setup, status })).id;
   });
@@ -149,7 +149,7 @@ export async function saveAction(matchId: string, version: number, change: Chang
     const state = await readState(match, after), { result } = state;
     const status = result ? 'completed' : 'live';
     if (match.status !== status) {
-      if (match.status === 'completed') await assertNextNotStarted(match);
+      if (match.status === 'completed') await assertCanChange(match);
       const { rev } = await update('matches', matchId, { status, result });
       if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, innings: inningsScores(state) } satisfies Figures });
       if (match.tournamentId && match.stage === 'knockout') await fillBracket(match.tournamentId);

@@ -102,7 +102,7 @@ describe('AC-20, AC-27: points and order', () => {
     const [x, y, z] = standings(['X', 'Y', 'Z'], { pointsWin: 5, pointsTie: 3, pointsNr: 2 }, m);
     expect(x).toMatchObject({ teamId: 'X', p: 5, w: 1, l: 1, t: 1, nr: 2, pts: 12 });
     expect(y).toMatchObject({ teamId: 'Y', p: 5, w: 1, l: 1, t: 1, nr: 2, pts: 12 });
-    expect(z).toEqual({ teamId: 'Z', p: 0, w: 0, l: 0, t: 0, nr: 0, pts: 0, nrr: null });
+    expect(z).toEqual({ teamId: 'Z', p: 0, w: 0, l: 0, t: 0, nr: 0, pts: 0, nrr: null, level: false });
   });
 
   it('points come before the net run rate, and the net run rate before head-to-head', () => {
@@ -139,6 +139,16 @@ describe('AC-20, AC-27: points and order', () => {
   it('then the given order (by name): one win each, a tie, or never played', () => {
     expect(order(['X', 'Y'], [same('Y', 'X'), same('X', 'Y')])).toBe('XY');
     expect(order(['X', 'Y', 'Z'], [])).toBe('XYZ');
+  });
+
+  it('level is true only when nothing but the given order decides (AC-129)', () => {
+    const level = (teams: string[], m: FinishedMatch[]) => standings(teams, rules, m).map((r) => r.level);
+    // Z, Y, X and W: the table of the head-to-head test above. X and Y have the same points and rate, but Y beat X.
+    const m = [same('Y', 'X'), same('X', 'W'), same('Z', 'Y')];
+    expect(standings(['X', 'Y'], rules, m.slice(0, 0)).map((r) => r.level)).toEqual([false, true]);
+    expect(standings(['W', 'X', 'Y', 'Z'], rules, m).slice(1, 3)).toMatchObject([{ teamId: 'Y', pts: 2, nrr: 0 }, { teamId: 'X', pts: 2, nrr: 0, level: false }]);
+    expect(level(['X', 'Y'], [same('Y', 'X'), same('X', 'Y')])).toEqual([false, true]);
+    expect(level(['X', 'Y'], [same('X', 'Y')])).toEqual([false, false]);
   });
 
   it('a rounding error of the computer does not decide', () => {
