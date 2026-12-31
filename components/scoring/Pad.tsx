@@ -1,5 +1,5 @@
-import { bowlerBlocked, bringIn, endInnings, setBowler, swapStrike, undoEvents } from '@/lib/domain/actions';
-import { calc, liveEvents, onlyHurtLeft, ovs, resultText, XN, type Extra } from '@/lib/domain/engine';
+import { bowlerBlocked, bringIn, endInnings, setBowler, startSuperOver, swapStrike, undoEvents } from '@/lib/domain/actions';
+import { calc, liveEvents, mayBat, onlyHurtLeft, ovs, resultText, XN, type Extra } from '@/lib/domain/engine';
 import Link from 'next/link';
 import MatchMenu from './MatchMenu';
 import NoteField from './NoteField';
@@ -7,7 +7,7 @@ import type { Actions, UI } from './Scorer';
 import WicketPanel from './WicketPanel';
 
 /** What Undo removes, for its button. */
-const UNDO: Partial<Record<string, string>> = { ball: 'ball', retire: 'retirement', penalty: 'penalty', innings_end: 'end of innings', reduce: 'change of overs', result_override: 'end of match' };
+const UNDO: Partial<Record<string, string>> = { ball: 'ball', retire: 'retirement', penalty: 'penalty', innings_end: 'end of innings', reduce: 'change of overs', result_override: 'end of match', super_over_start: 'super over start' };
 
 interface Props { s: UI; pad: Actions; onCopy: () => void; copyMsg: string }
 
@@ -22,14 +22,17 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   const undoButton = canUndo && <button onClick={pad.undo}>{undoText}</button>;
 
   if (m.result) {
+    const tie = m.result.kind === 'tie';
     return (
       <>
         <p className="result">{resultText(m.result)}</p>
         <p className="note">Full figures are on the Scorecard tab.</p>
+        {tie && <p className="hint">A super over can decide the match: 1 over and up to 3 batters for each side. {T[inn.bat].name} bats first.</p>}
         <div className="tools">
+          {tie && <button className="btn pri" onClick={() => pad.act(startSuperOver)}>{inn.so ? 'Play another super over' : 'Play super over'}</button>}
           {undoButton}
           <button onClick={onCopy}>Copy scorecard</button>
-          <Link className="btn pri" href="/match?new=1">New match</Link>
+          <Link className={tie ? 'btn' : 'btn pri'} href="/match?new=1">New match</Link>
         </div>
         {copyMsg && <p className="note" role="status">{copyMsg}</p>}
       </>
@@ -46,10 +49,10 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
     const hurt = left?.k === 'hurt' ? c.B[left.who].n : null, opening = !inn.ev.length && !left, onlyHurt = onlyHurtLeft(m, inn);
     return (
       <>
-        <h2>{opening ? `Opening batters · ${T[inn.bat].name}` : 'Next batter'}</h2>
+        <h2>{opening ? `${inn.so ? 'Super over' : 'Opening'} batters · ${T[inn.bat].name}` : 'Next batter'}</h2>
         <p className="hint">{opening ? (inn.st == null ? 'Who faces the first ball?' : 'Who is at the other end?') : `${hurt ? `${hurt} is retired hurt. ` : lastOut ? `${lastOut.n} is out. ` : ''}${onlyHurt ? 'Only retired hurt batters are left. Does one come back?' : 'Who comes in?'}`}</p>
         <div className="opts">
-          {c.B.map(b => b.in && !b.hurt ? null : (
+          {c.B.map((b, i) => mayBat(inn, i) && (
             <button key={b.id} onClick={() => pad.act(n => bringIn(n, b.id))}>{b.n}{b.hurt && <small>retired hurt, {b.r} ({b.b})</small>}</button>
           ))}
         </div>
@@ -65,7 +68,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   if (inn.bw == null || s.pick) {
     return (
       <>
-        <h2>{c.legal ? 'Bowler for the next over' : `Opening bowler · ${T[inn.bowl].name}`}</h2>
+        <h2>{c.legal ? 'Bowler for the next over' : `${inn.so ? 'Super over' : 'Opening'} bowler · ${T[inn.bowl].name}`}</h2>
         {c.legal > 0 && <p className="hint">Over {c.overs.length} done. Ends change, choose the next bowler.</p>}
         <div className="opts">
           {c.W.map((w, i) => {

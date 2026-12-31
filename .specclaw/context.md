@@ -53,6 +53,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Recent Decisions
 
+- 2026-12-31: Change 011: innings 3 and later are super overs (`Innings.so` is the number, 0 for the main innings). The points table, leaders and career read the main innings only; the result names the super over winner. A super over cannot be stopped, only undone back to the tie.
 - 2026-12-31: Change 010: overs belong to an innings (`Innings.overs`), and only `target(s)` gives the target. No DLS: the scorer keeps the target or types one. After a cut of the 2nd innings, net run rate uses the target less 1 over those overs. A stopped match has the status `abandoned`, and its result comes from its events.
 - 2026-12-31: Change 009: penalties and retirements are marks between the balls (`Innings.marks`), never balls. Only `endIfDone` in the engine closes an innings. The new event kind `innings_end` is accepted only when nobody but retired hurt batters is left.
 - 2026-12-31: Change 008: free hits are used in every match, with no setting. The note and the "All run, no boundary" switch are chosen before the ball, because a stored ball never changes.

@@ -1,11 +1,13 @@
 {
   "change": "011-super-over",
-  "phase": "proposal",
+  "phase": "pr",
   "branch": "",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T19:44:25Z"},
     "spec": {"status":"done","at":"2026-12-24T19:39:06Z"},
-    "tasks": {"status":"done","at":"2026-12-24T19:39:19Z"}
+    "tasks": {"status":"done","at":"2026-12-24T19:39:19Z"},
+    "verify": {"status":"passed","at":"2026-12-31T15:42:39Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-31T15:45:33Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/21"}
   }
 }

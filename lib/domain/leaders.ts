@@ -12,10 +12,11 @@ export interface PlayerFigures { bat: BatFigures[]; bowl: BowlFigures[]; field: 
 /** What a ball with a wicket counts for its fielder. Caught and bowled is a catch of the bowler. */
 const FIELD = { caught: 'c', caught_and_bowled: 'c', run_out: 'ro', stumped: 'st' } as const;
 
-/** What the lists and the career need from the balls of a match: the same figures as on its scorecard. */
+/** What the lists and the career need from the balls of a match: the same figures as on its scorecard. A super over does not count. */
 export function playerFigures(s: State): PlayerFigures {
   const all: PlayerFigures = { bat: [], bowl: [], field: [] };
   s.inn.forEach((inn, k) => {
+    if (inn.so) return;
     if (!inn.ev.length && !inn.marks.some((x) => x.k !== 'pen')) return; // only the openers were chosen
     const { B, W } = calc(s, k), { teams } = s.cfg;
     for (const x of B) if (x.in) all.bat.push({ id: x.id, team: teams[inn.bat].id, r: x.r, b: x.b, f: x.f, s: x.s, out: x.out !== null });

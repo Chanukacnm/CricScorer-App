@@ -1,10 +1,11 @@
-import { stopMatch } from '../domain/actions';
+import { startSuperOver, stopMatch } from '../domain/actions';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { act, matchOf, newCup, play, run, setupOf, start, undo } from './__tests__/kit';
+import { act, matchOf, newCup, play, run, setupOf, start, superOver, undo } from './__tests__/kit';
 import { chooseWinner, makeDraw, swapTeams } from './knockout';
 import { loadMatch, saveAction, saveSetup, type MatchSetup } from './matchStore';
 import { archive, get, listMatches, RecordNotFoundError, update } from './repo';
 import { deleteDb, getDb } from './schema';
+import type { EventDraft } from '../domain/types';
 import { loadTournament, makeFixtures, removeFixtures, saveTournament, TournamentRuleError } from './tournaments';
 
 beforeEach(deleteDb);
@@ -187,6 +188,42 @@ describe('a stopped match in a knockout (AC-147)', () => {
     await refused(() => chooseWinner(id, bees), 'The next match of the winner has started');
     await refused(() => undo(id), 'The next match of the winner has started');
   });
+});
+
+describe('a super over in a knockout (AC-151)', () => {
+  it('takes back the choice after the tie, decides who goes through, and is refused after the next start', async () => {
+    const k = await knockout(['Ants', 'Bees', 'Cats']), [ants, bees, cats] = k.teams, id = await play(k, bees, cats, 6);
+    await chooseWinner(id, bees);
+    await act(id, startSuperOver);
+    expect(await get('matches', id)).toMatchObject({ status: 'live', result: null });
+    await undo(id);
+    expect((await get('matches', id))!.result).toEqual({ kind: 'tie', text: 'Match tied' });
+    await superOver(id, 1);
+    expect((await get('matches', id))!.result).toEqual({ kind: 'tie', text: 'Match tied, super over tied' });
+    await superOver(id, 6); // Bees batted last, so Cats chase nothing: Bees 1, Cats 6
+    expect(await get('matches', id)).toMatchObject({ status: 'completed', result: { kind: 'win', winner: cats } });
+    expect(await pairs(k)).toEqual([[1, 1, 1, 2], [2, 0, 0, 2]]);
+    await start(k, ants, cats);
+    await refused(() => undo(id), 'The next match of the winner has started');
+
+    const t = await knockout(['Dogs', 'Eels', 'Foxes']), tie = await play(t, t.teams[1], t.teams[2], 6);
+    await chooseWinner(tie, t.teams[1]);
+    await start(t, t.teams[0], t.teams[1]);
+    await refused(() => act(tie, startSuperOver), 'The next match of the winner has started');
+    expect((await get('matches', tie))!.result).toMatchObject({ kind: 'tie', through: t.teams[1] });
+  });
+});
+
+it('one save that starts and finishes a super over stores the new result', async () => {
+  const k = await knockout(['Ants', 'Bees']), [ants, bees] = k.teams, id = await play(k, ants, bees, 6);
+  const [one, two] = [k.players.get(ants)!, k.players.get(bees)!];
+  const side = (innings: number, bat: string[], bowler: string, last: object): EventDraft[] => [
+    { innings, kind: 'batter_in', payload: { player: bat[0], end: 'striker' } }, { innings, kind: 'batter_in', payload: { player: bat[1], end: 'non_striker' } },
+    { innings, kind: 'bowler_change', payload: { bowler } },
+    { innings, kind: 'ball', payload: { runs: 0, extra: 'none', boundary: false, striker: bat[0], nonStriker: bat[1], bowler, ...last } },
+  ];
+  await act(id, (s) => [...startSuperOver(s), ...side(3, two, one[0], { wicket: { type: 'bowled', playerOut: two[0] } }), ...side(4, one, two[0], { runs: 1 })]);
+  expect(await get('matches', id)).toMatchObject({ status: 'completed', result: { kind: 'win', winner: ants } });
 });
 
 describe('Undo of a result (AC-119)', () => {

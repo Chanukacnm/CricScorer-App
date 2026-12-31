@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, newCup, play, run, start, undo } from './__tests__/kit';
+import { act, newCup, play, run, start, superOver, undo } from './__tests__/kit';
 import { stopMatch } from '../domain/actions';
 import { FIGURES_VERSION, type Figures } from './matchStore';
 import { loadPointsTable } from './pointsTable';
@@ -78,6 +78,23 @@ describe('the points table from the stored balls', () => {
     await undo(id);
     expect(await get('matches', id)).toMatchObject({ status: 'live', result: null });
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 0 });
+  });
+
+  it('a super over gives the win, but its runs are not in the net run rate (AC-150)', async () => {
+    const l = await league(), [ants, bees] = l.teams, id = await play(l, ants, bees, 6);
+    const row = async () => {
+      const t = (await loadPointsTable(l.cup))!;
+      if (!('groups' in t)) throw new Error('broken');
+      return t.groups[0].filter((r) => r.p).map((r) => [r.teamId, r.w, r.l, r.t, r.nrr]);
+    };
+    expect(await row()).toEqual([[ants, 0, 0, 1, 0], [bees, 0, 0, 1, 0]]);
+    await superOver(id, 6); // Bees 1, Ants 6
+    expect(await get('matches', id)).toMatchObject({ status: 'completed', result: { kind: 'win', winner: ants, text: 'Match tied. Ants won the super over' } });
+    expect(await row()).toEqual([[ants, 1, 0, 0, 0], [bees, 0, 1, 0, 0]]);
+    await getDb().meta.clear();
+    expect(await row()).toEqual([[ants, 1, 0, 0, 0], [bees, 0, 1, 0, 0]]);
+    await undo(id);
+    expect(await get('matches', id)).toMatchObject({ status: 'live', result: null });
   });
 
   it('the runs of a stopped match are left out of the net run rate (AC-146)', async () => {

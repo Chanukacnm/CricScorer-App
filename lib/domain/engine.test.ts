@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, MATCH, rows, setup, uuid } from './__tests__/kit';
-import { bowlerBlocked, bringIn, endInnings, penalty, playBall, quota, reduceOvers, retire, stopMatch, setBowler, undoEvents, type BallInput } from './actions';
-import { allExtras, battingFirst, cardText, tossText, calc, chipLabel, desc, dismissal, MatchDataError, reducedText, replay, resultText, target, type Setup } from './engine';
-import type { BallPayload, EventDraft, Wicket } from './types';
+import { bowlerBlocked, bringIn, endInnings, penalty, playBall, quota, reduceOvers, retire, startSuperOver, stopMatch, setBowler, undoEvents, type BallInput } from './actions';
+import { allExtras, battingFirst, cardText, tossText, calc, chipLabel, desc, dismissal, inningsName, MatchDataError, reducedText, replay, resultText, target, type Setup } from './engine';
+import type { BallPayload, EventDraft, MatchEvent, Wicket } from './types';
 
 const start = (over: Partial<Setup> = {}) => {
   const g = new Game(setup(over));
@@ -387,6 +387,155 @@ describe('a stopped match (AC-20, AC-93)', () => {
   });
 });
 
+describe('super over (AC-19, AC-80, AC-81, AC-82, AC-94, AC-152)', () => {
+  /** Two batters and a bowler of the open innings. */
+  const openers = (g: Game, bowler = 0) => {
+    const { teams } = g.cfg, { bat, bowl } = g.inn;
+    return g.add(bringIn(g.state, teams[bat].xi[0].id)).add(bringIn(g.state, teams[bat].xi[1].id)).add(setBowler(g.state, teams[bowl].xi[bowler].id));
+  };
+  const over = (g: Game, ...runs: number[]) => play(g, ...runs.map((r) => ball(r)));
+  /** The striker is bowled. */
+  const out = (g: Game) => play(g, ball(0, 'none', { type: 'bowled', playerOut: g.cfg.teams[g.inn.bat].xi[g.inn.st!].id }));
+  /** Alpha 4, Beta 4. */
+  const tied = (size = 5) => {
+    const g = openers(new Game(setup({ overs: 1 }, size)));
+    return over(openers(over(g, 4, 0, 0, 0, 0, 0)), 4, 0, 0, 0, 0, 0);
+  };
+  const begin = (g: Game) => g.add(startSuperOver(g.state));
+
+  it('is offered after a tie only, and the side that batted second bats first', () => {
+    const g = start();
+    expect(() => startSuperOver(g.state)).toThrow('only for a tied match');
+    const t = tied(), main = [calc(t.state, 0), calc(t.state, 1)];
+    expect(() => playBall(t.state, ball(1))).toThrow('The match is over');
+    begin(t);
+    expect([t.state.result, t.inn.bat, t.inn.so, t.inn.overs, t.state.inn.length]).toEqual([null, 'B', 1, 1, 3]);
+    expect(() => startSuperOver(t.state)).toThrow('only for a tied match');
+    over(openers(t), 1, 0, 0, 0, 0, 0);
+    expect([t.inn.bat, target(t.state)]).toEqual(['A', 2]);
+    over(openers(t), 1, 1);
+    expect(t.state.result).toEqual({ kind: 'win', winner: t.cfg.teams.A.id, text: 'Match tied. Alpha won the super over' });
+    expect(t.inn.legal).toBe(2); // the target was passed
+    expect([calc(t.state, 0), calc(t.state, 1)]).toEqual(main);
+    expect(t.state.inn.map((_, k) => inningsName(t.state, k))).toEqual(['1st innings', '2nd innings', 'Super over, 1st innings', 'Super over, 2nd innings']);
+    expect(cardText(t.state)).toContain('Beta · Super over, 1st innings 1/0 (1.0 ov)');
+    expect(() => startSuperOver(t.state)).toThrow('only for a tied match');
+  });
+
+  it('that is tied offers another, and the side that batted last bats first', () => {
+    const g = begin(tied());
+    over(openers(g), 0, 0, 0, 0, 0, 0);
+    over(openers(g), 0, 0, 0, 0, 0, 0);
+    expect(g.state.result).toEqual({ kind: 'tie', text: 'Match tied, super over tied' });
+    begin(g);
+    expect([g.inn.bat, g.inn.so, inningsName(g.state, 4)]).toEqual(['A', 2, 'Super over 2, 1st innings']);
+    over(openers(g), 6, 0, 0, 0, 0, 0);
+    const again = new Game(g.cfg).add(g.events.map(({ innings, kind, payload }) => ({ innings, kind, payload }) as EventDraft));
+    over(openers(g), 0, 0, 0, 0, 0, 0);
+    expect(g.state.result).toMatchObject({ kind: 'win', winner: g.cfg.teams.A.id, text: 'Match tied. Alpha won super over 2' });
+    over(openers(again), 6, 0, 0, 0, 0, 0);
+    expect(again.state.result).toEqual({ kind: 'tie', text: 'Match tied, 2 super overs tied' });
+  });
+
+  it('ends an innings after 2 wickets, or 1 when a side has 2 players', () => {
+    const g = openers(begin(tied()));
+    out(g).add(bringIn(g.state, b(3)));
+    out(g);
+    expect([g.state.inn.length, g.state.inn[2].wk, g.state.inn[2].legal]).toEqual([4, 2, 2]);
+    expect(out(openers(begin(tied(2)))).state.inn.length).toBe(4);
+  });
+
+  it('has 3 batters and 1 bowler for each side', () => {
+    const g = openers(begin(tied()));
+    g.add(retire(g.state, b(1), 'hurt')).add(bringIn(g.state, b(3)));
+    g.add(retire(g.state, b(2), 'hurt'));
+    expect(() => bringIn(g.state, b(4))).toThrow('Only 3 players');
+    expect(() => g.add([{ innings: 3, kind: 'batter_in', payload: { player: b(4), end: 'non_striker' } }])).toThrow(/batter 4 of a super over/);
+    g.events = g.events.filter((e) => e.kind !== 'batter_in' || e.payload.player !== b(4));
+    // One who is hurt comes back, or the scorer ends the innings.
+    expect(new Game(g.cfg).add(copy(g)).add(endInnings(g.state)).state.inn.length).toBe(4);
+    g.add(bringIn(g.state, b(1)));
+    const wide = play(g, ball(0, 'wd'));
+    expect(() => setBowler(wide.state, a(2))).toThrow('before the first ball of an over');
+    expect(() => wide.add([{ innings: 3, kind: 'bowler_change', payload: { bowler: a(2) } }])).toThrow(/1 bowler/);
+  });
+  const copy = (g: Game) => g.events.filter((e) => e.deletedAt === null).map(({ innings, kind, payload }) => ({ innings, kind, payload }) as EventDraft);
+
+  it('cannot be stopped or reduced, and its penalty runs count in it only', () => {
+    const g = openers(begin(tied()));
+    expect(() => stopMatch(g.state, 'no_result', 'Rain')).toThrow('cannot be stopped');
+    expect(() => reduceOvers(g.state, 1)).toThrow('Only the overs');
+    expect(() => new Game(g.cfg).add([...copy(g), { innings: 3, kind: 'result_override', payload: { kind: 'no_result', reason: 'Rain' } }])).toThrow(/cannot be stopped/);
+    expect(() => new Game(g.cfg).add([...copy(g), { innings: 3, kind: 'reduce', payload: { innings: 3, overs: 1 } }])).toThrow(MatchDataError);
+    g.add(penalty(g.state, 'bowling'));
+    over(g, 1, 0, 0, 0, 0, 0);
+    expect(g.inn.tot).toBe(5); // more than the target of 2
+    expect(g.state.result).toMatchObject({ kind: 'win', winner: g.cfg.teams.A.id });
+    const h = begin(tied());
+    over(openers(h), 1, 0, 0, 0, 0, 0);
+    h.add(penalty(h.state, 'bowling'));
+    expect([target(h.state), ...h.state.inn.map((i) => i.tot)]).toEqual([7, 4, 4, 6, 0]);
+  });
+
+  it('a revised target of the match is not the target of the super over', () => {
+    const g = openers(new Game(setup({ overs: 2 }, 5)));
+    over(g, 6, 0, 0, 0, 0, 0).add(setBowler(g.state, b(2)));
+    over(g, 0, 0, 0, 0, 0, 0).add(reduceOvers(g.state, 1, 3));
+    over(openers(g), 2, 0, 0, 0, 0, 0);
+    expect(g.state.result).toMatchObject({ kind: 'tie' });
+    over(openers(begin(g)), 0, 0, 0, 0, 0, 0);
+    expect([target(g.state), target(g.state, 1), reducedText(g.state, 2)]).toEqual([1, 3, null]);
+  });
+
+  it('Undo takes back one choice, then the start, then the last ball of the match', () => {
+    const g = begin(tied());
+    g.add(bringIn(g.state, b(2))).add(bringIn(g.state, b(1)));
+    for (const st of [1, null]) {
+      g.remove(undoEvents(g.events));
+      expect([g.inn.so, g.inn.st, g.inn.ns]).toEqual([1, st, null]);
+    }
+    g.remove(undoEvents(g.events));
+    expect([g.state.inn.length, g.state.result]).toEqual([2, { kind: 'tie', text: 'Match tied' }]);
+    g.remove(undoEvents(g.events));
+    expect([g.state.result, g.inn.legal]).toEqual([null, 5]);
+  });
+
+  it('counts wides, no balls, a free hit and penalty runs of the batting side', () => {
+    const g = openers(begin(tied()));
+    play(g, ball(0, 'wd'), ball(1, 'nb'));
+    expect([g.inn.free, g.inn.legal, g.inn.tot]).toEqual([true, 0, 3]);
+    expect(() => out(g)).toThrow('can only be run out');
+    over(g, 0, 0, 0, 0, 0).add(penalty(g.state, 'batting'));
+    expect([g.inn.legal, g.inn.tot]).toEqual([5, 8]);
+    over(g, 0);
+    expect([g.inn.bat, target(g.state), g.inn.free, g.state.inn[0].tot, g.state.inn[1].tot]).toEqual(['A', 9, false, 4, 4]);
+    openers(g).add(penalty(g.state, 'batting'));
+    expect(g.state.result).toBeNull();
+    g.add(penalty(g.state, 'batting')); // 10 runs without a ball
+    expect(g.state.result).toMatchObject({ kind: 'win', winner: g.cfg.teams.A.id });
+  });
+
+  it('is refused after a stored tie that did not come from two finished innings (SR-27)', () => {
+    const start = (g: Game) => ({ innings: g.state.inn.length + 1, kind: 'super_over_start', payload: {} }) as EventDraft;
+    const first = openers(new Game(setup({ overs: 1 }))), second = openers(over(openers(new Game(setup({ overs: 1 }))), 0, 0, 0, 0, 0, 0));
+    for (const g of [first, second]) {
+      // A row that did not pass the schema.
+      const [stop] = rows(stopMatch(g.state, 'no_result', 'Rain'), g.events.length), [next] = rows([start(g)], g.events.length + 1);
+      const tie = { ...stop, payload: { kind: 'tie', text: 'Match tied' } } as unknown as MatchEvent;
+      expect(() => replay(g.cfg, [...g.events, tie, next])).toThrow(/only after a tie/);
+    }
+    const g = tied();
+    expect(() => new Game(g.cfg).add([...copy(g), { innings: 3, kind: 'batter_in', payload: { player: b(1), end: 'striker' } }])).toThrow(/after the match ended/);
+    begin(g);
+    for (const player of [a(1), uuid(999)]) expect(() => new Game(g.cfg).add([...copy(g), { innings: 3, kind: 'batter_in', payload: { player, end: 'striker' } }])).toThrow(/not in the playing XI of Beta/);
+  });
+
+  it('a super over that starts in the wrong innings is refused', () => {
+    const g = tied();
+    for (const innings of [2, 4]) expect(() => new Game(g.cfg).add([...copy(g), { innings, kind: 'super_over_start', payload: {} }])).toThrow(/innings 3 is next/);
+  });
+});
+
 describe('stored events', () => {
   const p = (over: Partial<BallPayload> = {}): EventDraft =>
     ({ innings: 1, kind: 'ball', payload: { runs: 0, extra: 'none', boundary: false, striker: a(1), nonStriker: a(2), bowler: b(1), ...over } });
@@ -449,7 +598,8 @@ describe('stored events', () => {
     ['a reduction of another innings', [...open, reduce(1, undefined, 2)], /innings that is open/],
     ['a ball after the match was stopped', [...open, stop, p()], /after the match ended/],
     ['a second stop', [...open, stop, stop], /after the match ended/],
-    ['an event kind with no rule', [...open, { innings: 1, kind: 'super_over_start', payload: {} }], /no rule for a 'super_over_start'/],
+    ['a super over without a tie', [...open, { innings: 2, kind: 'super_over_start', payload: {} }], /only after a tie/],
+    ['innings 3 without its start', [...open, { ...p(), innings: 3 }], /innings 1 is open/],
   ];
   it.each(cases)('stops on %s and names the match and the event (AC-88)', (_name, drafts, why) => {
     const cfg = setup({ overs: 1 });

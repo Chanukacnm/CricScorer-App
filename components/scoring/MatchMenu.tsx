@@ -40,13 +40,17 @@ export default function MatchMenu({ s, pad }: { s: UI; pad: Actions }) {
       <div className="opts" role="group" aria-label="Who gets 5 penalty runs">
         <button onClick={() => pad.act((n) => penalty(n, 'batting'))}>{T[inn.bat].name}<small>batting now</small></button>
         <button onClick={() => pad.act((n) => penalty(n, 'bowling'))}>
-          {T[inn.bowl].name}<small>{k === 0 ? 'added when they bat' : 'added to their innings'}</small>
+          {T[inn.bowl].name}<small>{k % 2 === 0 ? 'added when they bat' : 'added to their innings'}</small>
         </button>
       </div>
-      <h3 className="mt">Fewer overs</h3>
-      <ReduceOvers s={s} pad={pad} />
-      <h3 className="mt">End match without a winner</h3>
-      <StopMatch pad={pad} />
+      {inn.so ? <p className="note mt">To stop the super over, use Undo until the match is tied again.</p> : (
+        <>
+          <h3 className="mt">Fewer overs</h3>
+          <ReduceOvers s={s} pad={pad} />
+          <h3 className="mt">End match without a winner</h3>
+          <StopMatch pad={pad} />
+        </>
+      )}
       <div className="tools mt"><button onClick={() => pad.show({ menu: false })}>Back to scoring</button></div>
     </>
   );

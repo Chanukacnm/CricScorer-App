@@ -1,7 +1,7 @@
 // What a scorer can do. Each action checks the rules on the current state and returns the
 // events to store. It changes nothing itself: the caller saves the events and replays.
 
-import { calc, liveEvents, onlyHurtLeft, quotaOf, reduceBlocked, type Innings, type State } from './engine';
+import { calc, liveEvents, mayBat, onlyHurtLeft, quotaOf, reduceBlocked, type Innings, type State } from './engine';
 import { MAX_TARGET } from './schemas';
 import type { BallPayload, Dismissal, EventDraft, MatchEvent, Wicket } from './types';
 
@@ -55,9 +55,10 @@ export function playBall(s: State, b: BallInput): EventDraft[] {
 export function bringIn(s: State, player: string): EventDraft[] {
   const inn = open(s);
   if (inn.st !== null && inn.ns !== null) throw new Error('Both batters are already in.');
-  const b = calc(s, s.inn.length - 1).B.find((x) => x.id === player);
+  const { B } = calc(s, s.inn.length - 1), b = B.find((x) => x.id === player);
   if (!b) throw new Error('This player is not in the batting side.');
   if (b.in && !b.hurt) throw new Error(`${b.n} has already batted.`);
+  if (!mayBat(inn, B.indexOf(b))) throw new Error('Only 3 players of a side can bat in a super over.');
   return [{ innings: s.inn.length, kind: 'batter_in', payload: { player, end: inn.st === null ? 'striker' : 'non_striker' } }];
 }
 
@@ -110,10 +111,16 @@ export function reduceOvers(s: State, overs: number, target?: number | 'keep'): 
 
 /** Ends the match without a winner. */
 export function stopMatch(s: State, kind: 'no_result' | 'abandoned', why: string): EventDraft[] {
-  open(s);
+  if (open(s).so) throw new Error('A super over cannot be stopped. Undo it, and the match is tied.');
   const reason = why.trim();
   if (!reason) throw new Error('Type the reason.');
   return [{ innings: s.inn.length, kind: 'result_override', payload: { kind, reason } }];
+}
+
+/** After a tie: one more over for each side. */
+export function startSuperOver(s: State): EventDraft[] {
+  if (s.result?.kind !== 'tie') throw new Error('A super over is only for a tied match.');
+  return [{ innings: s.inn.length + 1, kind: 'super_over_start', payload: {} }];
 }
 
 export function swapStrike(s: State): EventDraft[] {
@@ -125,9 +132,9 @@ export function swapStrike(s: State): EventDraft[] {
 /** Choices that prepare the next ball. Undo removes them together with the action before them. */
 const CHOICES: MatchEvent['kind'][] = ['batter_in', 'bowler_change', 'swap'];
 
-/** The events that Undo removes, first one first: the last action and every choice after it. Before the first ball, only the last choice. */
+/** The events that Undo removes, first one first: the last action and every choice after it. Before the first ball of the match or of a super over, only the last choice. */
 export function undoEvents(events: MatchEvent[]): MatchEvent[] {
   const live = liveEvents(events);
   const i = live.findLastIndex((e) => !CHOICES.includes(e.kind));
-  return live.slice(i < 0 ? -1 : i);
+  return live.slice(i < 0 || live[i].kind === 'super_over_start' ? -1 : i);
 }
