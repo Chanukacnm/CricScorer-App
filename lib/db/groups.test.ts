@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { matchOf, newCup, play, setupOf, start, undo } from './__tests__/kit';
+import { stopMatch } from '../domain/actions';
+import { act, matchOf, newCup, play, setupOf, start, undo } from './__tests__/kit';
 import { makeKnockout, setGroup } from './groups';
 import { chooseWinner, swapTeams } from './knockout';
 import { saveSetup } from './matchStore';
@@ -122,6 +123,14 @@ describe('the groups and their fixtures (AC-126, AC-127)', () => {
 });
 
 describe('the knockout from the tables (AC-128, AC-129, AC-130, SR-34)', () => {
+  it('locks a stopped group match too (AC-146)', async () => {
+    const k = await withFixtures([2, 2], 1), [a, b, c, d] = k.teams, id = await start(k, a, b);
+    await act(id, (s) => stopMatch(s, 'no_result', 'Rain'));
+    await play(k, c, d);
+    await makeKnockout(k.cup, [a]); // Ants and Bees are level
+    await refused(() => undo(id), 'remove the knockout first');
+  });
+
   it('takes the best of each group, keeps the tables, and locks the group results until it is removed', async () => {
     const k = await withFixtures([2, 2], 2), [a, b, c, d] = k.teams;
     const first = await play(k, a, b), second = await play(k, c, d, 4); // Bees win group A, Cats win group B

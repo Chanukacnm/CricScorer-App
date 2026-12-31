@@ -80,6 +80,18 @@ describe('the points table from the stored balls', () => {
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 0 });
   });
 
+  it('the runs of a stopped match are left out of the net run rate (AC-146)', async () => {
+    const l = await league(), [ants, bees, cats] = l.teams;
+    await play(l, ants, cats);
+    const before = (await loadPointsTable(l.cup))!, id = await play(l, ants, bees);
+    await undo(id);
+    await act(id, (s) => stopMatch(s, 'no_result', 'Rain'));
+    const after = (await loadPointsTable(l.cup))!;
+    if (!('groups' in before && 'groups' in after)) throw new Error('broken');
+    const nrr = (t: typeof before) => new Map(t.groups[0].map((r) => [r.teamId, r.nrr]));
+    expect(nrr(after)).toEqual(nrr(before));
+  });
+
   it('SR-31 (AC-114): names a finished match that cannot be counted, and gives no table', async () => {
     const l = await league(), [ants, bees, cats] = l.teams;
     await play(l, bees, cats);

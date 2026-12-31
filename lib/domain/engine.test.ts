@@ -311,6 +311,20 @@ describe('fewer overs (AC-18, AC-78, AC-79, AC-92)', () => {
     expect(cardText(g.state)).toContain('Reduced to 3 overs');
   });
 
+  it('a bowler who is chosen and over the new quota is chosen again, but an over that started goes on', () => {
+    const g = new Game(setup({ overs: 10 }));
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2)));
+    overs(g, 2, [b(1), b(2)]);
+    g.add(setBowler(g.state, b(1)));
+    const cut = (x: Game) => { const y = new Game(g.cfg).add(drafts(x)); return y.add(reduceOvers(y.state, 5)); };
+    expect(cut(g).inn.bw).toBeNull();
+    expect(new Game(g.cfg).add(drafts(g)).add(reduceOvers(g.state, 9)).inn.bw).toBe(0); // the quota is still 2
+    for (const x of ['wd', 'none'] as const) {
+      const on = new Game(g.cfg).add(drafts(g));
+      expect(cut(play(on, ball(0, x))).inn.bw).toBe(0);
+    }
+  });
+
   it('equal to the overs that are over end the innings, and a wide starts the next over', () => {
     const g = new Game(setup({ overs: 4 }));
     g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2)));

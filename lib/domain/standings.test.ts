@@ -79,13 +79,12 @@ describe('AC-26: balls that count, from the engine', () => {
     }
   });
 
-  it('a revised target counts for the first side, less 1, over the overs of the other side (AC-148)', () => {
+  it('after a cut of the 2nd innings the first side counts the target less 1, over the overs of the other side (AC-148)', () => {
     const g = new Game(setup({ overs: 2 }, 2));
     g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
     out(one(g, 6));
     g.add(bringIn(g.state, b(1))).add(bringIn(g.state, b(2))).add(reduceOvers(g.state, 1, 'keep'));
-    // Without a new target nothing is replaced: Alpha was all out in 2 overs.
-    expect(inningsScores(g.state)[0]).toEqual({ team: uuid(2), runs: 6, balls: 12 });
+    expect(inningsScores(g.state)[0]).toEqual({ team: uuid(2), runs: 6, balls: 6 }); // the kept target is 7
     g.remove([g.events.at(-1)!]).add(reduceOvers(g.state, 1, 4)).add(setBowler(g.state, a(1)));
     out(g); // Beta is all out for 0 in the reduced over
     expect(inningsScores(g.state)).toEqual([{ team: uuid(2), runs: 3, balls: 6 }, { team: uuid(3), runs: 0, balls: 6 }]);

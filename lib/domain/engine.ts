@@ -95,6 +95,9 @@ const isOut = (inn: Innings, i: number) => inn.ev.some((b) => b.w?.who === i) ||
 export const onlyHurtLeft = (s: State, inn: Innings) => (inn.st === null || inn.ns === null) && inn.away.length > 0
   && s.cfg.teams[inn.bat].xi.every((_, i) => i === inn.st || i === inn.ns || inn.away.includes(i) || isOut(inn, i));
 
+/** Overs one bowler may bowl in this innings. */
+export const quotaOf = (inn: Innings) => Math.ceil(inn.overs / 5);
+
 /** Overs of this innings that are over or have started. */
 export const oversStarted = ({ legal, ev }: Innings) => Math.ceil(legal / 6) + (legal % 6 === 0 && ev.length > 0 && !isLegal(ev[ev.length - 1]) ? 1 : 0);
 
@@ -198,6 +201,8 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         const { overs, revisedTarget } = e.payload, why = reduceBlocked(s, e.payload);
         if (why) fail(why);
         inn.overs = overs;
+        // A bowler who is chosen but has not started this over can be over the new quota. Then the scorer chooses again.
+        if (inn.bw !== null && oversStarted(inn) * 6 === inn.legal && inn.ev.filter((b) => b.bw === inn.bw && isLegal(b)).length >= quotaOf(inn) * 6) inn.bw = null;
         if (revisedTarget !== undefined) s.revised = revisedTarget;
         endIfDone(s, inn);
         break;

@@ -124,6 +124,11 @@ describe('AC-15, AC-144: penalty and retirement at save', () => {
     const save = (draft: Parameters<typeof toRows>[2][0]) => saveAction(id, was.version, { add: toRows(id, was.events, [draft]) });
     await expect(save({ innings: 2, kind: 'retire', payload: { player: who, mode: 'hurt' } })).rejects.toThrow(/not at the crease/);
     await expect(save({ innings: 2, kind: 'innings_end', payload: {} })).rejects.toThrow(/another batter can come in/);
+    // SR-25, SR-26
+    await expect(save({ innings: 2, kind: 'reduce', payload: { innings: 2, overs: 50 } })).rejects.toThrow(/less than/);
+    await expect(save({ innings: 2, kind: 'reduce', payload: { innings: 1, overs: 1 } })).rejects.toThrow(/innings that is open/);
+    await expect(save({ innings: 2, kind: 'reduce', payload: { innings: 2, overs: 1, revisedTarget: 1000 } })).rejects.toThrow();
+    await expect(save({ innings: 2, kind: 'result_override', payload: { kind: 'no_result', reason: 'Rain', winner: who } as never })).rejects.toThrow();
     expect(await rows()).toEqual(before);
   });
 });

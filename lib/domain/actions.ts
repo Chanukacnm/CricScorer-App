@@ -1,14 +1,14 @@
 // What a scorer can do. Each action checks the rules on the current state and returns the
 // events to store. It changes nothing itself: the caller saves the events and replays.
 
-import { calc, liveEvents, onlyHurtLeft, reduceBlocked, type Innings, type State } from './engine';
+import { calc, liveEvents, onlyHurtLeft, quotaOf, reduceBlocked, type Innings, type State } from './engine';
 import { MAX_TARGET } from './schemas';
 import type { BallPayload, Dismissal, EventDraft, MatchEvent, Wicket } from './types';
 
 export interface BallInput { runs: number; extra: BallPayload['extra']; boundary: boolean; wicket?: Wicket; commentary?: string }
 
 /** Overs one bowler may bowl in the innings that is open. */
-export const quota = (s: State) => Math.ceil(s.inn[s.inn.length - 1].overs / 5);
+export const quota = (s: State) => quotaOf(s.inn[s.inn.length - 1]);
 
 function open(s: State): Innings {
   if (s.result) throw new Error('The match is over. Undo the last ball to change it.');

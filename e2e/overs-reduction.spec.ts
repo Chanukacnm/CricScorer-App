@@ -49,6 +49,12 @@ test('fewer overs in both innings, a new target and a no result, with the networ
   await page.getByLabel('New overs for this innings (1)').fill('1');
   const reduce = page.getByRole('button', { name: 'Reduce overs' });
   await expect(reduce).toBeDisabled();
+  await page.getByRole('button', { name: 'Keep target' }).click();
+  await reduce.click();
+  await expect(page.locator('.chase')).toHaveText('Need 7 runs from 6 balls · target 7');
+  await press(page, 'Undo last change of overs');
+  await press(page, 'More');
+  await page.getByLabel(/^New overs/).fill('1');
   await page.getByRole('button', { name: 'New target' }).click();
   await expect(reduce).toBeDisabled();
   await page.getByLabel('New target (runs to win)').fill('5');

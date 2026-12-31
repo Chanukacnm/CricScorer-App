@@ -39,7 +39,7 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 - [ ] **AC-79** After a reduction the bowler quota, balls left, required rate and result all use the new overs and target. Undo brings the old ones back (unit).
 - [ ] **AC-146** A stopped match counts as no result in the points table and is left out of the net run rate. The runs and wickets of its players count in the leaders and the career. A match without a ball is not a match in the career (unit).
 - [ ] **AC-147** After a no result or an abandoned match in a knockout the scorer chooses who goes through, and can choose again until the next match starts (unit + e2e).
-- [ ] **AC-148** With a revised target, the side that batted first counts the target less 1 over the overs of the other side in the net run rate (unit).
+- [ ] **AC-148** When the overs of the 2nd innings are reduced there, the side that batted first counts the target less 1 over the overs of the other side in the net run rate (unit).
 - [ ] **AC-149** The menu is there between the innings and before the opening batters, and a match without a ball can be ended (e2e).
 
 **In every change**

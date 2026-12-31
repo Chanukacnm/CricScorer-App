@@ -73,6 +73,10 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
 
   const show = (patch: Partial<UI>) => commit({ ...cur.current, err: null, ...patch });
 
+  // The message is at the top, and the button can be far below it.
+  const errBar = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (s.err) errBar.current?.scrollIntoView({ block: 'center' }); }, [s.err]);
+
   /** Shows the events after an action and saves the change. When a rule refuses it, only the message changes. */
   const run = (step: (now: UI) => { events: MatchEvent[]; m: State; change: Change } | null) => {
     try {
@@ -157,7 +161,7 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
       </section>
       <main className="band">
         <div className="wrap">
-          {s.err && <p className="errbar" role="alert">{s.err}</p>}
+          {s.err && <p className="errbar" role="alert" ref={errBar}>{s.err}</p>}
           {s.tab === 'live' && (
             <div className="grid">
               <div className="card"><Pad s={s} pad={pad} onCopy={copy} copyMsg={copyMsg} /></div>

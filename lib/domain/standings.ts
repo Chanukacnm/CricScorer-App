@@ -1,5 +1,5 @@
 // The points table of a league. Pure.
-import type { State } from './engine';
+import { target, type State } from './engine';
 import type { MatchResult, Tournament } from './types';
 
 /** One innings for the net run rate. `balls` is from oversBalls(). */
@@ -16,12 +16,12 @@ export function oversBalls(s: State, k: number): number {
 }
 
 /**
- * What the points table needs from the balls of a match. After a revised target the first side counts the target less 1,
- * over the overs of the other side, as in the ICC playing conditions. Else the winner could lose net run rate.
+ * What the points table needs from the balls of a match. When the 2nd innings had fewer overs, the first side counts the
+ * target less 1 over those overs, as in the ICC playing conditions, also when the scorer kept the target.
  */
 export const inningsScores = (s: State): InningsScore[] => s.inn.map((inn, k) => ({
   team: s.cfg.teams[inn.bat].id,
-  ...(k === 0 && s.revised !== null ? { runs: s.revised - 1, balls: s.inn[1].overs * 6 } : { runs: inn.tot, balls: oversBalls(s, k) }),
+  ...(k === 0 && s.inn[1]?.overs < inn.overs ? { runs: target(s) - 1, balls: s.inn[1].overs * 6 } : { runs: inn.tot, balls: oversBalls(s, k) }),
 }));
 
 const winnerOf = (r: MatchResult) => ('winner' in r ? r.winner : null);

@@ -19,9 +19,9 @@ export default function Board({ m }: { m: State }) {
         {chasing && <span className="pill">RRR<b>{rate(need, left)}</b></span>}
         {first
           ? <span className="pill">{T[m.inn[0].bat].name}<b>{first.tot}/{first.wk}</b></span>
-          : <span className="pill">Projected<b>{c.legal ? Math.round((c.tot / c.legal) * maxBalls) : 0}</b></span>}
+          : !m.result && <span className="pill">Projected<b>{c.legal ? Math.round((c.tot / c.legal) * maxBalls) : 0}</b></span>}
       </div>
-      {inn.owe > 0 && <div className="chase">{T[inn.bowl].name} will start with {inn.owe} penalty runs</div>}
+      {inn.owe > 0 && !m.result && <div className="chase">{T[inn.bowl].name} will start with {inn.owe} penalty runs</div>}
       {m.result && <div className="chase done">{resultText(m.result)}</div>}
       {chasing && <div className="chase">Need {pl(need, 'run')} from {pl(left, 'ball')} · target {target(m)}</div>}
     </div>
