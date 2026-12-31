@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { a, b, Game, MATCH, rows, setup, uuid } from './__tests__/kit';
 import { bowlerBlocked, bringIn, endInnings, penalty, playBall, quota, reduceOvers, retire, startSuperOver, stopMatch, setBowler, undoEvents, type BallInput } from './actions';
 import { allExtras, battingFirst, cardText, tossText, calc, chipLabel, desc, dismissal, inningsName, MatchDataError, reducedText, replay, resultText, target, type Setup } from './engine';
-import type { BallPayload, EventDraft, Wicket } from './types';
+import type { BallPayload, EventDraft, MatchEvent, Wicket } from './types';
 
 const start = (over: Partial<Setup> = {}) => {
   const g = new Game(setup(over));
@@ -498,6 +498,36 @@ describe('super over (AC-19, AC-80, AC-81, AC-82, AC-94, AC-152)', () => {
     expect([g.state.inn.length, g.state.result]).toEqual([2, { kind: 'tie', text: 'Match tied' }]);
     g.remove(undoEvents(g.events));
     expect([g.state.result, g.inn.legal]).toEqual([null, 5]);
+  });
+
+  it('counts wides, no balls, a free hit and penalty runs of the batting side', () => {
+    const g = openers(begin(tied()));
+    play(g, ball(0, 'wd'), ball(1, 'nb'));
+    expect([g.inn.free, g.inn.legal, g.inn.tot]).toEqual([true, 0, 3]);
+    expect(() => out(g)).toThrow('can only be run out');
+    over(g, 0, 0, 0, 0, 0).add(penalty(g.state, 'batting'));
+    expect([g.inn.legal, g.inn.tot]).toEqual([5, 8]);
+    over(g, 0);
+    expect([g.inn.bat, target(g.state), g.inn.free, g.state.inn[0].tot, g.state.inn[1].tot]).toEqual(['A', 9, false, 4, 4]);
+    openers(g).add(penalty(g.state, 'batting'));
+    expect(g.state.result).toBeNull();
+    g.add(penalty(g.state, 'batting')); // 10 runs without a ball
+    expect(g.state.result).toMatchObject({ kind: 'win', winner: g.cfg.teams.A.id });
+  });
+
+  it('is refused after a stored tie that did not come from two finished innings (SR-27)', () => {
+    const start = (g: Game) => ({ innings: g.state.inn.length + 1, kind: 'super_over_start', payload: {} }) as EventDraft;
+    const first = openers(new Game(setup({ overs: 1 }))), second = openers(over(openers(new Game(setup({ overs: 1 }))), 0, 0, 0, 0, 0, 0));
+    for (const g of [first, second]) {
+      // A row that did not pass the schema.
+      const [stop] = rows(stopMatch(g.state, 'no_result', 'Rain'), g.events.length), [next] = rows([start(g)], g.events.length + 1);
+      const tie = { ...stop, payload: { kind: 'tie', text: 'Match tied' } } as unknown as MatchEvent;
+      expect(() => replay(g.cfg, [...g.events, tie, next])).toThrow(/only after a tie/);
+    }
+    const g = tied();
+    expect(() => new Game(g.cfg).add([...copy(g), { innings: 3, kind: 'batter_in', payload: { player: b(1), end: 'striker' } }])).toThrow(/after the match ended/);
+    begin(g);
+    for (const player of [a(1), uuid(999)]) expect(() => new Game(g.cfg).add([...copy(g), { innings: 3, kind: 'batter_in', payload: { player, end: 'striker' } }])).toThrow(/not in the playing XI of Beta/);
   });
 
   it('a super over that starts in the wrong innings is refused', () => {

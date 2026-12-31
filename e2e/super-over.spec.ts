@@ -23,6 +23,7 @@ test('a tie, two super overs and Undo, with the network off (AC-19, AC-40, AC-58
   await press(page, 'Play super over');
   await expect(page.getByText(`${ODD} · Super over, 1st innings`)).toBeVisible();
   await expect(page.locator('.board')).toContainText(`Match: Team 1 4/0, ${ODD} 4/0`);
+  await expect(page.getByRole('heading', { name: `Super over batters · ${ODD}` })).toBeVisible();
   await expect(page.locator('main img')).toHaveCount(0);
   await press(page, 'Undo last super over start');
   await expect(done(page)).toHaveText('Match tied');

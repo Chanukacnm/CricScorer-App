@@ -169,9 +169,9 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
     const fail = (why: string): never => { throw new MatchDataError(cfg.id, e.seq, why); };
     if (e.matchId !== cfg.id) fail(`belongs to match ${e.matchId}`);
     if (e.kind === 'super_over_start') {
-      if (s.result?.kind !== 'tie') fail('a super over can start only after a tie');
-      if (e.innings !== s.inn.length + 1) fail(`starts innings ${e.innings}, but innings ${s.inn.length + 1} is next`);
       const last = s.inn[s.inn.length - 1];
+      if (s.result?.kind !== 'tie' || s.inn.length % 2 || !last.closed) fail('a super over can start only after a tie');
+      if (e.innings !== s.inn.length + 1) fail(`starts innings ${e.innings}, but innings ${s.inn.length + 1} is next`);
       s.result = null;
       s.inn.push(newInnings(last.bat, 1, last.so + 1)); // the side that batted last bats first
       continue;

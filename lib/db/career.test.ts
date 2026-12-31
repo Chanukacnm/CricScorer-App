@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bringIn, playBall, setBowler, stopMatch } from '../domain/actions';
-import { act, matchOf, newCup, play, run, start, undo } from './__tests__/kit';
+import { act, matchOf, newCup, play, run, start, superOver, undo } from './__tests__/kit';
 import { career, filterKeys, lastInnings } from '../domain/career';
 import { loadCareer } from './career';
 import { chooseWinner, makeDraw } from './knockout';
@@ -81,6 +81,16 @@ describe('the career from the stored balls (AC-138)', () => {
       expect(await record(one)).toEqual([1, '1 inn 4 runs avg –', 'no bowling', '0 c']);
       const [played, , bowling] = await record(bee);
       expect([played, bowling]).toEqual([1, '0.1 ov 0/4']);
+    }
+  });
+
+  it('leaves out the super over (AC-150)', async () => {
+    const l = await league(), [ants, bees] = l.teams, ids = [l.players.get(ants)![0], l.players.get(bees)![0]];
+    const id = await play(l, ants, bees, 6), before = await Promise.all(ids.map(record));
+    await superOver(id, 6);
+    for (const lost of [false, true]) {
+      if (lost) await getDb().meta.clear();
+      expect(await Promise.all(ids.map(record))).toEqual(before);
     }
   });
 

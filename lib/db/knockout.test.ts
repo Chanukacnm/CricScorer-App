@@ -5,6 +5,7 @@ import { chooseWinner, makeDraw, swapTeams } from './knockout';
 import { loadMatch, saveAction, saveSetup, type MatchSetup } from './matchStore';
 import { archive, get, listMatches, RecordNotFoundError, update } from './repo';
 import { deleteDb, getDb } from './schema';
+import type { EventDraft } from '../domain/types';
 import { loadTournament, makeFixtures, removeFixtures, saveTournament, TournamentRuleError } from './tournaments';
 
 beforeEach(deleteDb);
@@ -211,6 +212,18 @@ describe('a super over in a knockout (AC-151)', () => {
     await refused(() => act(tie, startSuperOver), 'The next match of the winner has started');
     expect((await get('matches', tie))!.result).toMatchObject({ kind: 'tie', through: t.teams[1] });
   });
+});
+
+it('one save that starts and finishes a super over stores the new result', async () => {
+  const k = await knockout(['Ants', 'Bees']), [ants, bees] = k.teams, id = await play(k, ants, bees, 6);
+  const [one, two] = [k.players.get(ants)!, k.players.get(bees)!];
+  const side = (innings: number, bat: string[], bowler: string, last: object): EventDraft[] => [
+    { innings, kind: 'batter_in', payload: { player: bat[0], end: 'striker' } }, { innings, kind: 'batter_in', payload: { player: bat[1], end: 'non_striker' } },
+    { innings, kind: 'bowler_change', payload: { bowler } },
+    { innings, kind: 'ball', payload: { runs: 0, extra: 'none', boundary: false, striker: bat[0], nonStriker: bat[1], bowler, ...last } },
+  ];
+  await act(id, (s) => [...startSuperOver(s), ...side(3, two, one[0], { wicket: { type: 'bowled', playerOut: two[0] } }), ...side(4, one, two[0], { runs: 1 })]);
+  expect(await get('matches', id)).toMatchObject({ status: 'completed', result: { kind: 'win', winner: ants } });
 });
 
 describe('Undo of a result (AC-119)', () => {

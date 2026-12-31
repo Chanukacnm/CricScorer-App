@@ -15,7 +15,7 @@
 
 1. **The side that batted last bats first in the next super over**, also between two super overs (ICC playing conditions).
 2. **3 batters are 3 different players.** After a batter retires hurt a third can come in, but not a fourth. The one who is hurt can come back.
-3. **A super over cannot be stopped or reduced.** A super over that is not finished leaves the match tied. The scorer uses Undo until the tie is back. Simpler than a new kind of result, and nothing is counted wrong.
+3. **A super over cannot be stopped or reduced.** While it is not finished, the match is in progress and has no result. If it cannot be finished, the scorer uses Undo until the tie is back. Simpler than a new kind of result, and nothing is counted wrong.
 4. **Penalty runs in a super over count in that super over only.**
 5. **Undo before the first ball of a super over** removes one choice at a time, as at the start of the match. Then it removes the start, and the tie is back.
 6. **Every tie offers a super over**, also outside a tournament. Without it the match stays a tie. In a knockout the scorer can still choose who goes through.
@@ -28,5 +28,13 @@
 
 ## Risks & Mitigations
 
-- **A started super over takes back a result that others use.** The same lock as for Undo applies: refused when the next knockout match has started, or when the knockout was made from the groups.
+- **A started super over takes back a result that others use.** The same lock as for Undo applies when the super over is saved: refused when the next knockout match has started, or when the knockout was made from the groups.
 - **One save that both starts and finishes a super over** would leave the old tie on the match. `saveAction` therefore updates the result whenever a super over starts.
+
+## After the review
+
+- **A super over needs two closed main innings**, not only the word "tie". So a stored row that skipped the schema cannot start one in an unfinished match.
+- The heading on the pad says "Super over batters" and "Super over bowler".
+- New tests: wides, no balls, free hit and penalty runs in a super over; the career; a tied group match and the knockout; one save that starts and finishes a super over; players from outside the playing XI.
+- Left as it is: "Play super over" also shows when the next knockout match has started. Then the save is refused with the reason, like Undo.
+- **For 005** (security review): limit the number of events of a match when they are pulled, because there is no limit on super overs. The notes of change 010 also apply.

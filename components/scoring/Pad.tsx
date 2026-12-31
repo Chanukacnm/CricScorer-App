@@ -49,7 +49,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
     const hurt = left?.k === 'hurt' ? c.B[left.who].n : null, opening = !inn.ev.length && !left, onlyHurt = onlyHurtLeft(m, inn);
     return (
       <>
-        <h2>{opening ? `Opening batters · ${T[inn.bat].name}` : 'Next batter'}</h2>
+        <h2>{opening ? `${inn.so ? 'Super over' : 'Opening'} batters · ${T[inn.bat].name}` : 'Next batter'}</h2>
         <p className="hint">{opening ? (inn.st == null ? 'Who faces the first ball?' : 'Who is at the other end?') : `${hurt ? `${hurt} is retired hurt. ` : lastOut ? `${lastOut.n} is out. ` : ''}${onlyHurt ? 'Only retired hurt batters are left. Does one come back?' : 'Who comes in?'}`}</p>
         <div className="opts">
           {c.B.map((b, i) => mayBat(inn, i) && (
@@ -68,7 +68,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   if (inn.bw == null || s.pick) {
     return (
       <>
-        <h2>{c.legal ? 'Bowler for the next over' : `Opening bowler · ${T[inn.bowl].name}`}</h2>
+        <h2>{c.legal ? 'Bowler for the next over' : `${inn.so ? 'Super over' : 'Opening'} bowler · ${T[inn.bowl].name}`}</h2>
         {c.legal > 0 && <p className="hint">Over {c.overs.length} done. Ends change, choose the next bowler.</p>}
         <div className="opts">
           {c.W.map((w, i) => {

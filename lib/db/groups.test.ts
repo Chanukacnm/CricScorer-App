@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stopMatch } from '../domain/actions';
+import { startSuperOver, stopMatch } from '../domain/actions';
 import { act, matchOf, newCup, play, setupOf, start, undo } from './__tests__/kit';
 import { makeKnockout, setGroup } from './groups';
 import { chooseWinner, swapTeams } from './knockout';
@@ -123,6 +123,17 @@ describe('the groups and their fixtures (AC-126, AC-127)', () => {
 });
 
 describe('the knockout from the tables (AC-128, AC-129, AC-130, SR-34)', () => {
+  it('refuses a super over of a tied group match while there is a knockout, and no knockout while one is played (AC-151)', async () => {
+    const k = await withFixtures([2, 2], 1), [a, b, c, d] = k.teams, id = await play(k, a, b, 6);
+    await play(k, c, d);
+    await act(id, startSuperOver);
+    await refused(() => makeKnockout(k.cup, [a]), 'A group match is in progress');
+    await undo(id);
+    await makeKnockout(k.cup, [a]);
+    await refused(() => act(id, startSuperOver), 'remove the knockout first');
+    expect(await get('matches', id)).toMatchObject({ status: 'completed', result: { kind: 'tie' } });
+  });
+
   it('locks a stopped group match too (AC-146)', async () => {
     const k = await withFixtures([2, 2], 1), [a, b, c, d] = k.teams, id = await start(k, a, b);
     await act(id, (s) => stopMatch(s, 'no_result', 'Rain'));
