@@ -1,12 +1,13 @@
 {
   "change": "009-retire-and-penalty",
-  "phase": "verify",
+  "phase": "pr",
   "branch": "",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T19:43:48Z"},
     "spec": {"status":"done","at":"2026-12-24T19:38:04Z"},
     "tasks": {"status":"done","at":"2026-12-24T19:38:17Z"},
-    "verify": {"status":"passed","at":"2026-12-31T11:54:08Z","verdict":"PASS"}
+    "verify": {"status":"passed","at":"2026-12-31T11:54:08Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-31T11:57:17Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/19"}
   }
 }
