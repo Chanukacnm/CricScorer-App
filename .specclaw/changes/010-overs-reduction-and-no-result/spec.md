@@ -10,9 +10,9 @@ Add Reduce overs and End match without a result to the match menu, with the engi
 
 ## Approach
 
-`reduce` and `result_override` already exist in the schema. In the 1st innings one new number is used for both innings. In the 2nd it is for that innings only and carries the revised target. Overs and target are worked out in one place, `limits(state, k)`, and all screens and rules read them from there. A no result is stored in `match.result` with its reason and status `abandoned`. Design and decisions: `002-match-scoring-v2/design.md`.
+`reduce` and `result_override` already exist in the schema. In the 1st innings one new number is used for both innings. In the 2nd it is for that innings only and carries the revised target. All screens and rules read the overs from the innings (`Innings.overs`) and the target from `target(state)`. A no result is stored in `match.result` with its reason and status `abandoned`. Design and decisions: `design.md`.
 
-Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `lib/domain/schemas.ts`, `lib/domain/schemas.test.ts`, `lib/db/matchStore.ts`, `components/scoring/MatchMenu.tsx`, `components/scoring/Board.tsx`, `components/scoring/Scorecard.tsx`, `app/page.tsx`, `e2e/overs-reduction.spec.ts`
+Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `lib/domain/schemas.ts`, `lib/domain/schemas.test.ts`, `lib/domain/{standings,leaders,bracket}.ts`, `lib/db/{matchStore,pointsTable,career,knockout}.ts` with their tests, `components/scoring/{OversMenu,MatchMenu,Pad,Board,Scorecard,OversView}.tsx`, `components/matches/MatchCard.tsx`, `components/tournaments/Bracket.tsx`, `app/match/page.tsx`, `e2e/overs-reduction.spec.ts`
 
 ## Requirements
 
@@ -37,6 +37,10 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 - [ ] **AC-20** No result with reason shows on the result line (unit + e2e). The tournament count is in 003.
 - [ ] **AC-78** New overs must be less than now and not less than the overs already started in that innings. In the 2nd innings the scorer must choose "Keep target" or type a new one; nothing is assumed (unit + e2e).
 - [ ] **AC-79** After a reduction the bowler quota, balls left, required rate and result all use the new overs and target. Undo brings the old ones back (unit).
+- [ ] **AC-146** A stopped match counts as no result in the points table and is left out of the net run rate. The runs and wickets of its players count in the leaders and the career. A match without a ball is not a match in the career (unit).
+- [ ] **AC-147** After a no result or an abandoned match in a knockout the scorer chooses who goes through, and can choose again until the next match starts (unit + e2e).
+- [ ] **AC-148** With a revised target, the side that batted first counts the target less 1 over the overs of the other side in the net run rate (unit).
+- [ ] **AC-149** The menu is there between the innings and before the opening batters, and a match without a ball can be ended (e2e).
 
 **In every change**
 - [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
@@ -52,3 +56,5 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 - Undo after overs reduction.
 - Reduction between the innings, before the first ball.
 - The revised target is already reached: the match ends.
+- New overs equal to the overs already bowled: the innings ends.
+- Penalty runs after a revised target.
