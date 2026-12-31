@@ -16,6 +16,7 @@ const FIELD = { caught: 'c', caught_and_bowled: 'c', run_out: 'ro', stumped: 'st
 export function playerFigures(s: State): PlayerFigures {
   const all: PlayerFigures = { bat: [], bowl: [], field: [] };
   s.inn.forEach((inn, k) => {
+    if (!inn.ev.length && !inn.marks.some((x) => x.k !== 'pen')) return; // only the openers were chosen
     const { B, W } = calc(s, k), { teams } = s.cfg;
     for (const x of B) if (x.in) all.bat.push({ id: x.id, team: teams[inn.bat].id, r: x.r, b: x.b, f: x.f, s: x.s, out: x.out !== null });
     for (const x of W) if (x.bl || x.r) all.bowl.push({ id: x.id, team: teams[inn.bowl].id, w: x.w, r: x.r, bl: x.bl, m: x.m });

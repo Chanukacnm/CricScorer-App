@@ -28,6 +28,8 @@ export interface Ball {
 /** What happened between two balls. `at`: how many balls were bowled before it. `st` and `ns` were at the crease. */
 export type Mark = { at: number } & ({ k: 'pen'; runs: number } | { k: 'hurt' | 'out'; who: number; st: number | null; ns: number | null });
 export interface Innings {
+  /** Most overs. A reduction makes it less than the overs of the match. */
+  overs: number;
   bat: TeamKey; bowl: TeamKey; ev: Ball[]; marks: Mark[];
   /** Batters who are retired hurt and did not come back. */
   away: number[];
@@ -40,7 +42,8 @@ export interface Innings {
   /** The next ball is a free hit: a no ball, and no legal ball after it yet. */
   free: boolean;
 }
-export interface State { cfg: Setup; inn: Innings[]; result: MatchResult | null }
+/** `revised` is the target that the scorer typed after a reduction. */
+export interface State { cfg: Setup; inn: Innings[]; revised: number | null; result: MatchResult | null }
 
 export interface Out { t: Dismissal | 'retired_out'; bw: string; fielder: string | null; byKeeper: boolean }
 export interface BatStat { id: string; n: string; r: number; b: number; f: number; s: number; out: Out | null; in: boolean; hurt: boolean }
@@ -73,15 +76,16 @@ export const tossText = ({ toss, teams }: Setup) => (toss ? `${teams[toss.winner
 export const isLegal = (b: Ball) => b.x !== 'wd' && b.x !== 'nb';
 const added = (b: Ball) => b.r + (isLegal(b) ? 0 : 1);
 
-const newInnings = (bat: TeamKey): Innings =>
-  ({ bat, bowl: other(bat), ev: [], marks: [], away: [], owe: 0, allOut: false, st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
+const newInnings = (bat: TeamKey, overs: number): Innings =>
+  ({ overs, bat, bowl: other(bat), ev: [], marks: [], away: [], owe: 0, allOut: false, st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
 
-export const target = (s: State) => s.inn[0].tot + 1;
+export const target = (s: State) => s.revised ?? s.inn[0].tot + 1;
 
 function winOrTie(s: State): MatchResult {
   const [a, b] = s.inn, side = (i: Innings) => s.cfg.teams[i.bat];
-  if (a.tot === b.tot) return { kind: 'tie', text: 'Match tied' };
-  if (a.tot > b.tot) return { kind: 'win', winner: side(a).id, text: `${side(a).name} won by ${pl(a.tot - b.tot, 'run')}` };
+  const short = target(s) - 1 - b.tot; // a revised target decides, not the runs of the first side
+  if (short === 0) return { kind: 'tie', text: 'Match tied' };
+  if (short > 0) return { kind: 'win', winner: side(a).id, text: `${side(a).name} won by ${pl(short, 'run')}` };
   return { kind: 'win', winner: side(b).id, text: `${side(b).name} won by ${pl(side(b).xi.length - 1 - b.wk, 'wicket')}` };
 }
 
@@ -90,6 +94,26 @@ const isOut = (inn: Innings, i: number) => inn.ev.some((b) => b.w?.who === i) ||
 /** A batter is needed, and only batters who are retired hurt are left. */
 export const onlyHurtLeft = (s: State, inn: Innings) => (inn.st === null || inn.ns === null) && inn.away.length > 0
   && s.cfg.teams[inn.bat].xi.every((_, i) => i === inn.st || i === inn.ns || inn.away.includes(i) || isOut(inn, i));
+
+/** Overs of this innings that are over or have started. */
+export const oversStarted = ({ legal, ev }: Innings) => Math.ceil(legal / 6) + (legal % 6 === 0 && ev.length > 0 && !isLegal(ev[ev.length - 1]) ? 1 : 0);
+
+/** Why the overs cannot be reduced like this, or null when they can. */
+export function reduceBlocked(s: State, { innings, overs, revisedTarget }: { innings: number; overs: number; revisedTarget?: number }): string | null {
+  const inn = s.inn[s.inn.length - 1], started = oversStarted(inn);
+  if (innings !== s.inn.length || innings > 2) return 'Only the overs of the innings that is open can be reduced.';
+  if (!Number.isInteger(overs) || overs < 1 || overs >= inn.overs) return `The new overs must be a whole number, 1 or more and less than ${inn.overs}.`;
+  if (overs < started) return `${pl(started, 'over')} of this innings started already, so the new overs cannot be less.`;
+  if (revisedTarget !== undefined && innings === 1) return 'A new target is only for the 2nd innings.';
+  return null;
+}
+
+/** The line about a reduction of innings k, or null. */
+export function reducedText(s: State, k: number): string | null {
+  const { overs } = s.inn[k];
+  if (k === 1 && s.revised !== null) return `Target revised to ${s.revised} from ${pl(overs, 'over')}`;
+  return overs < s.cfg.overs ? `Reduced to ${pl(overs, 'over')}` : null;
+}
 
 const LOST = 'a batter who is not out was replaced at the crease';
 
@@ -109,7 +133,7 @@ function firstSide(cfg: Setup, live: MatchEvent[]): TeamKey {
 
 export function replay(cfg: Setup, events: MatchEvent[]): State {
   const live = liveEvents(events);
-  const s: State = { cfg, inn: [newInnings(firstSide(cfg, live))], result: null };
+  const s: State = { cfg, inn: [newInnings(firstSide(cfg, live), cfg.overs)], revised: null, result: null };
   // Version 1 stores a new batter plus a swap as two 'batter_in' events, so for one event a batter
   // who is not out can be off the crease. They must be back before anything else happens.
   let moving: number | null = null;
@@ -159,13 +183,27 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         const { side, runs } = e.payload;
         if (side === 'batting') addPenalty(inn, runs);
         else if (s.inn.length === 1) inn.owe += runs;
-        else addPenalty(s.inn[0], runs);
+        else {
+          addPenalty(s.inn[0], runs);
+          if (s.revised !== null) s.revised += runs;
+        }
         endIfDone(s, inn);
         break;
       }
       case 'innings_end':
         if (!onlyHurtLeft(s, inn)) fail('the innings cannot end, another batter can come in');
         endIfDone(s, inn, true);
+        break;
+      case 'reduce': {
+        const { overs, revisedTarget } = e.payload, why = reduceBlocked(s, e.payload);
+        if (why) fail(why);
+        inn.overs = overs;
+        if (revisedTarget !== undefined) s.revised = revisedTarget;
+        endIfDone(s, inn);
+        break;
+      }
+      case 'result_override':
+        s.result = { ...e.payload };
         break;
       default:
         fail(`the engine has no rule for a '${e.kind}' event`);
@@ -219,11 +257,11 @@ function applyBall(s: State, inn: Innings, b: Ball) {
 function endIfDone(s: State, inn: Innings, noBatter = false) {
   const chasing = s.inn.length === 2;
   const allOut = noBatter || inn.wk >= s.cfg.teams[inn.bat].xi.length - 1;
-  if (!allOut && inn.legal < s.cfg.overs * 6 && !(chasing && inn.tot >= target(s))) return;
+  if (!allOut && inn.legal < inn.overs * 6 && !(chasing && inn.tot >= target(s))) return;
   inn.closed = true;
   inn.allOut = allOut;
   if (chasing) { s.result = winOrTie(s); return; }
-  const next = newInnings(inn.bowl);
+  const next = newInnings(inn.bowl, inn.overs);
   s.inn.push(next);
   if (!inn.owe) return;
   addPenalty(next, inn.owe);
@@ -321,7 +359,8 @@ export const WICKET_NAMES: Record<Dismissal, string> = {
 /** All extras of an innings, with the penalty runs. */
 export const allExtras = (c: InningsCalc) => extrasTotal(c.ext) + c.pen;
 
-export const resultText = (r: MatchResult) => ('text' in r ? r.text : r.reason);
+export const resultText = (r: MatchResult) =>
+  ('text' in r ? r.text : r.kind === 'walk_over' ? r.reason : `${r.kind === 'no_result' ? 'No result' : 'Match abandoned'}: ${r.reason}`);
 
 /** Short text and colour class of one ball. */
 export function chipLabel(e: Ball): { t: string; c: string } {
@@ -351,6 +390,8 @@ export function cardText(s: State): string {
   s.inn.forEach((inn, k) => {
     const c = calc(s, k);
     t += `\n${T[inn.bat].name} ${c.tot}/${c.wk} (${ovs(c.legal)} ov)\n`;
+    const reduced = reducedText(s, k);
+    if (reduced) t += `  ${reduced}\n`;
     for (const i of c.order) t += `  ${c.B[i].n} ${dismissal(c.B[i].out, c.B[i].hurt)} ${c.B[i].r} (${c.B[i].b})\n`;
     t += `  Extras ${allExtras(c)}\n Bowling:\n`;
     for (const w of c.W) if (w.bl || w.r) t += `  ${w.n} ${ovs(w.bl)}-${w.m}-${w.r}-${w.w}\n`;

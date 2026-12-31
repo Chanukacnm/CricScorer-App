@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { resultText as text } from '@/lib/domain/engine';
 import type { Match } from '@/lib/domain/types';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const whenWhere = (m: Match) => [m.startsAt ? when(m.startsAt) : 'No date yet', m.ground].filter(Boolean).join(' · ');
-export const resultText = (m: Match) => (m.result ? ('text' in m.result ? m.result.text : m.result.reason) : m.status === 'scheduled' ? 'Not started' : 'In progress');
-export const action = (m: Match) => (m.status === 'completed' ? 'View' : m.status === 'scheduled' ? 'Set up' : 'Resume');
+export const resultText = (m: Match) => (m.result ? text(m.result) : m.status === 'scheduled' ? 'Not started' : 'In progress');
+export const action = (m: Match) => (m.status === 'completed' || m.status === 'abandoned' ? 'View' : m.status === 'scheduled' ? 'Set up' : 'Resume');
 
 /** One match in a list. `info` comes before its status, `names` are the team names by id. */
 export default function MatchCard({ match: m, names, info }: { match: Match; names?: Map<string, string>; info: string }) {

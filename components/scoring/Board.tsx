@@ -1,8 +1,8 @@
-import { calc, ovs, pl, rate, resultText, target, type State } from '@/lib/domain/engine';
+import { calc, ovs, pl, rate, reducedText, resultText, target, type State } from '@/lib/domain/engine';
 
 export default function Board({ m }: { m: State }) {
   const T = m.cfg.teams, k = m.inn.length - 1, inn = m.inn[k], c = calc(m, k);
-  const maxBalls = m.cfg.overs * 6;
+  const maxBalls = inn.overs * 6, reduced = reducedText(m, k);
   const chasing = k === 1 && !m.result;
   const need = chasing ? target(m) - c.tot : 0, left = maxBalls - c.legal;
   const first = k === 1 ? calc(m, 0) : null;
@@ -11,7 +11,8 @@ export default function Board({ m }: { m: State }) {
     <div className="board">
       <div>
         <div className="team">{T[inn.bat].name} · {k === 0 ? '1st' : '2nd'} innings</div>
-        <div className="score">{c.tot}/{c.wk}<small>{ovs(c.legal)} of {m.cfg.overs} ov</small></div>
+        <div className="score">{c.tot}/{c.wk}<small>{ovs(c.legal)} of {inn.overs} ov</small></div>
+        {reduced && <div className="team">{reduced}</div>}
       </div>
       <div className="rates">
         <span className="pill">CRR<b>{rate(c.tot, c.legal)}</b></span>

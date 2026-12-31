@@ -2,7 +2,7 @@
 import type { CareerMatch } from '../domain/career';
 import { MatchDataError } from '../domain/engine';
 import type { Match, Tournament } from '../domain/types';
-import { countMatches, isPlayed } from './pointsTable';
+import { countMatches } from './pointsTable';
 import { listMatches } from './repo';
 import { getDb, inside } from './schema';
 
@@ -22,7 +22,8 @@ export async function loadCareer(playerId: string): Promise<PlayerCareer> {
     const teams = new Map(ids.flatMap((id, i) => (rows[i] ? [[id, rows[i].name] as const] : [])));
     const tournaments = (await db.tournaments.bulkGet(uniq(found.map((m) => m.tournamentId)))).filter((t) => !!t);
     const broken = await inside(countMatches(found, 'career', (m, { result, players, at }) => {
-      if (!isPlayed(result)) return; // a walk-over
+      // A walk-over, or a match that stopped before its first ball. Every ball gives a bowler figures.
+      if (result.kind === 'walk_over' || (result.kind !== 'win' && result.kind !== 'tie' && players.bowl.length === 0)) return;
       if (!at || Number.isNaN(Date.parse(at))) throw new MatchDataError(m.id, null, 'its figures have no time');
       if (!teams.has(m.teamA) || !teams.has(m.teamB)) throw new MatchDataError(m.id, null, 'one of its teams was not found');
       const [team, against] = m.xiA.includes(playerId) ? [m.teamA, m.teamB] : [m.teamB, m.teamA];

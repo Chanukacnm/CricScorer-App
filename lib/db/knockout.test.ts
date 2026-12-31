@@ -1,3 +1,4 @@
+import { stopMatch } from '../domain/actions';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, matchOf, newCup, play, run, setupOf, start, undo } from './__tests__/kit';
 import { chooseWinner, makeDraw, swapTeams } from './knockout';
@@ -168,6 +169,23 @@ describe('the winner moves on (AC-28)', () => {
     expect(await pairs(k)).toEqual([[1, 1, 1, 2], [2, 0, 0, 2]]);
     await start(k, ants, cats);
     for (const t of [null, bees]) await refused(() => chooseWinner(id, t), 'The next match of the winner has started');
+  });
+});
+
+describe('a stopped match in a knockout (AC-147)', () => {
+  it.each(['no_result', 'abandoned'] as const)('%s: the scorer chooses who goes through, and the next start locks it', async (kind) => {
+    const k = await knockout(['Ants', 'Bees', 'Cats']), [ants, bees, cats] = k.teams, id = await start(k, bees, cats);
+    await act(id, (s) => stopMatch(s, kind, 'Rain'));
+    expect(await list(k.cup)).toHaveLength(1);
+    await chooseWinner(id, bees);
+    expect(await get('matches', id)).toMatchObject({ status: 'abandoned', result: { kind, reason: 'Rain', through: bees } });
+    await chooseWinner(id, null);
+    expect((await get('matches', id))!.result).toEqual({ kind, reason: 'Rain' });
+    await chooseWinner(id, cats);
+    expect(await pairs(k)).toEqual([[1, 1, 1, 2], [2, 0, 0, 2]]);
+    await start(k, ants, cats);
+    await refused(() => chooseWinner(id, bees), 'The next match of the winner has started');
+    await refused(() => undo(id), 'The next match of the winner has started');
   });
 });
 

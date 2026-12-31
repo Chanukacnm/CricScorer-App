@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { action, resultText, whenWhere } from '@/components/matches/MatchCard';
 import { chooseWinner } from '@/lib/db/knockout';
-import { bracket, sameTeams, type Entrant, type Place } from '@/lib/domain/bracket';
+import { bracket, isOpen, sameTeams, type Entrant, type Place } from '@/lib/domain/bracket';
 import type { Match } from '@/lib/domain/types';
 
 interface Work { busy: boolean; run: (work: () => Promise<void>, done: () => void) => void }
@@ -17,7 +17,7 @@ function PlaceCard({ p, name, busy, run }: Work & { p: Place; name: (id: string)
   if (!p.b) return <li className="mcard place"><b>{side(p.a)}</b><span className="note">No match in this round</span></li>;
   // After Undo of an earlier result the match is stored, but its teams are not decided.
   const m = p.match && sameTeams(p, p.match.teamA, p.match.teamB) ? p.match : null;
-  const tie = m?.result?.kind === 'tie', walkOver = m?.result?.kind === 'walk_over';
+  const open = isOpen(m?.result ?? null), walkOver = m?.result?.kind === 'walk_over';
   // The pressed button goes away, so the focus goes to the title of this match.
   const close = () => { setAsking(false); title.current?.focus(); };
   const choose = (teamId: string | null) => run(() => chooseWinner(m!.id, teamId), close);
@@ -29,17 +29,17 @@ function PlaceCard({ p, name, busy, run }: Work & { p: Place; name: (id: string)
         return <div key={i} className={won ? 'won' : undefined}>{side(e)}{won && ' ✓'}</div>;
       })}
       {m && <span className="note">{whenWhere(m)} · {resultText(m)}</span>}
-      {m && ((asking && m.status === 'scheduled') || (tie && p.winner === null) ? (
+      {m && ((asking && m.status === 'scheduled') || (open && p.winner === null) ? (
         <div className="row" role="group" aria-label={`Who goes through from match ${p.no}?`}>
-          <span>{tie ? 'The match is tied. Who goes through?' : 'One team does not play. Who goes through?'}</span>
+          <span>{open ? `${m.result!.kind === 'tie' ? 'The match is tied' : 'The match has no winner'}. Who goes through?` : 'One team does not play. Who goes through?'}</span>
           {[m.teamA, m.teamB].map((id) => <button key={id} type="button" className="btn pri" disabled={busy} onClick={() => choose(id)}>{name(id)}</button>)}
-          {!tie && <button type="button" className="btn" autoFocus onClick={close}>Cancel</button>}
+          {!open && <button type="button" className="btn" autoFocus onClick={close}>Cancel</button>}
         </div>
       ) : (
         <div className="row">
           {!walkOver && <Link className="btn pri" href={`/match?id=${m.id}`} aria-label={`${action(m)} match ${p.no}`}>{action(m)}</Link>}
           {m.status === 'scheduled' && <button type="button" className="btn" aria-label={`Walk-over in match ${p.no}`} onClick={() => setAsking(true)}>Walk-over</button>}
-          {(tie || walkOver) && <button type="button" className="btn" disabled={busy} onClick={() => choose(null)}>{tie ? 'Choose again' : 'Undo walk-over'}</button>}
+          {(open || walkOver) && <button type="button" className="btn" disabled={busy} onClick={() => choose(null)}>{open ? 'Choose again' : 'Undo walk-over'}</button>}
         </div>
       ))}
     </li>

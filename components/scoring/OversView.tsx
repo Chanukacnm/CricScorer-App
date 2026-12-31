@@ -9,7 +9,7 @@ export default function OversView({ m }: { m: State }) {
         const c = calc(m, k);
         const all = c.cur.b.length ? [...c.overs, c.cur] : c.overs;
         const max = Math.max(12, ...all.map(o => o.r));
-        const cols = Array.from({ length: m.cfg.overs }, (_, i) => all[i]);
+        const cols = Array.from({ length: inn.overs }, (_, i) => all[i]);
         return (
           <div className="inn" key={k}>
             <div className="innhd">

@@ -1,13 +1,14 @@
 // What a scorer can do. Each action checks the rules on the current state and returns the
 // events to store. It changes nothing itself: the caller saves the events and replays.
 
-import { calc, liveEvents, onlyHurtLeft, type Innings, type State } from './engine';
+import { calc, liveEvents, onlyHurtLeft, reduceBlocked, type Innings, type State } from './engine';
+import { MAX_TARGET } from './schemas';
 import type { BallPayload, Dismissal, EventDraft, MatchEvent, Wicket } from './types';
 
 export interface BallInput { runs: number; extra: BallPayload['extra']; boundary: boolean; wicket?: Wicket; commentary?: string }
 
-/** Overs one bowler may bowl. */
-export const quota = (s: State) => Math.ceil(s.cfg.overs / 5);
+/** Overs one bowler may bowl in the innings that is open. */
+export const quota = (s: State) => Math.ceil(s.inn[s.inn.length - 1].overs / 5);
 
 function open(s: State): Innings {
   if (s.result) throw new Error('The match is over. Undo the last ball to change it.');
@@ -94,6 +95,25 @@ export function penalty(s: State, side: 'batting' | 'bowling'): EventDraft[] {
 export function endInnings(s: State): EventDraft[] {
   if (!onlyHurtLeft(s, open(s))) throw new Error('Another batter can still come in.');
   return [{ innings: s.inn.length, kind: 'innings_end', payload: {} }];
+}
+
+/** Fewer overs. In the 2nd innings the scorer must also say what the target is: nothing is assumed. */
+export function reduceOvers(s: State, overs: number, target?: number | 'keep'): EventDraft[] {
+  open(s);
+  const innings = s.inn.length;
+  if (innings === 2 && target === undefined) throw new Error('Choose "Keep target" or type a new one.');
+  if (typeof target === 'number' && (!Number.isInteger(target) || target < 1 || target > MAX_TARGET)) throw new Error(`The target must be a whole number from 1 to ${MAX_TARGET}.`);
+  const payload = { innings, overs, ...(typeof target === 'number' && { revisedTarget: target }) }, why = reduceBlocked(s, payload);
+  if (why) throw new Error(why);
+  return [{ innings, kind: 'reduce', payload }];
+}
+
+/** Ends the match without a winner. */
+export function stopMatch(s: State, kind: 'no_result' | 'abandoned', why: string): EventDraft[] {
+  open(s);
+  const reason = why.trim();
+  if (!reason) throw new Error('Type the reason.');
+  return [{ innings: s.inn.length, kind: 'result_override', payload: { kind, reason } }];
 }
 
 export function swapStrike(s: State): EventDraft[] {

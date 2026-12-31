@@ -12,12 +12,17 @@ export interface Standing { teamId: string; p: number; w: number; l: number; t: 
 /** Balls of innings k that count for the net run rate: a side with no batter left counts its full overs. */
 export function oversBalls(s: State, k: number): number {
   const inn = s.inn[k];
-  return inn.allOut ? s.cfg.overs * 6 : inn.legal;
+  return inn.allOut ? inn.overs * 6 : inn.legal;
 }
 
-/** What the points table needs from the balls of a match. */
-export const inningsScores = (s: State): InningsScore[] =>
-  s.inn.map((inn, k) => ({ team: s.cfg.teams[inn.bat].id, runs: inn.tot, balls: oversBalls(s, k) }));
+/**
+ * What the points table needs from the balls of a match. After a revised target the first side counts the target less 1,
+ * over the overs of the other side, as in the ICC playing conditions. Else the winner could lose net run rate.
+ */
+export const inningsScores = (s: State): InningsScore[] => s.inn.map((inn, k) => ({
+  team: s.cfg.teams[inn.bat].id,
+  ...(k === 0 && s.revised !== null ? { runs: s.revised - 1, balls: s.inn[1].overs * 6 } : { runs: inn.tot, balls: oversBalls(s, k) }),
+}));
 
 const winnerOf = (r: MatchResult) => ('winner' in r ? r.winner : null);
 /** The order by net run rate. Rounded, so that a rounding error of the computer cannot decide a place. */

@@ -45,7 +45,10 @@ export const DISMISSALS = [
 export const RETIRE_MODES = ['hurt', 'out'] as const;
 export const PENALTY_SIDES = ['batting', 'bowling'] as const;
 export const BATTER_ENDS = ['striker', 'non_striker'] as const;
-export const OVERRIDE_KINDS = ['no_result', 'abandoned', 'walk_over'] as const;
+/** How a scorer can stop a match. A walk-over is not here: it has no balls. */
+export const STOP_KINDS = ['no_result', 'abandoned'] as const;
+/** The highest target that a scorer can type. */
+export const MAX_TARGET = 999;
 
 // ---- common columns -------------------------------------------------------
 
@@ -125,10 +128,10 @@ export const tournamentAdminSchema = z.strictObject({
 
 export const matchResultSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('win'), winner: id, text: text(1, 140) }),
-  /** `through`: the team that the scorer sends to the next round of a knockout. */
+  /** `through`, also below: the team that the scorer sends to the next round of a knockout. */
   z.strictObject({ kind: z.literal('tie'), text: text(1, 140), through: id.optional() }),
-  z.strictObject({ kind: z.literal('no_result'), reason: text(1, 140) }),
-  z.strictObject({ kind: z.literal('abandoned'), reason: text(1, 140) }),
+  z.strictObject({ kind: z.literal('no_result'), reason: text(1, 140), through: id.optional() }),
+  z.strictObject({ kind: z.literal('abandoned'), reason: text(1, 140), through: id.optional() }),
   z.strictObject({ kind: z.literal('walk_over'), winner: id, reason: text(1, 140) }),
 ]);
 
@@ -205,7 +208,7 @@ export const matchEventSchema = z.discriminatedUnion('kind', [
   event('reduce', z.strictObject({
     innings: z.int().min(1),
     overs: int(1, 50),
-    revisedTarget: z.int().min(1).optional(),
+    revisedTarget: int(1, MAX_TARGET).optional(),
   })),
   event('bowler_change', z.strictObject({ bowler: id })),
   event('batter_in', z.strictObject({ player: id, end: z.enum(BATTER_ENDS) })),
@@ -214,8 +217,7 @@ export const matchEventSchema = z.discriminatedUnion('kind', [
   event('innings_end', z.strictObject({})),
   event('super_over_start', z.strictObject({})),
   event('result_override', z.strictObject({
-    kind: z.enum(OVERRIDE_KINDS),
+    kind: z.enum(STOP_KINDS),
     reason: text(1, 140),
-    winner: id.optional(),
   })),
 ]);
