@@ -27,3 +27,9 @@ The shared design is in `002-match-scoring-v2/design.md`. The events `retire` an
 - New tests: the key `u` while the menu is open, a note is cleared when the innings ends, waiting penalty runs that only level the scores, and a match without a ball.
 - Left as it is: opening the menu does not move the focus, like the other panels. Penalty runs after the last ball of a match need Undo first. If a side wins with penalty runs before it faces a ball, and it is the only match of both teams, the net run rate is a dash. The time of a match without a ball is not the time of play, only of its first choice.
 - **For 005:** check each pulled event with `matchEventSchema` before it is stored, because the replay trusts the form of the payload.
+
+## After the verify
+
+- PASS. 436 unit tests, 76 browser tests at each size. The check also played 3000 random matches with retirements, returns, penalties and Undo: the replay and the figures always agreed.
+- The run rate and Projected on the board count penalty runs like other runs.
+- No test checks that a chosen extra is cleared at the end of an innings (the note is checked), or reads the scorecard page of an innings that started with penalty runs, or uses a long team name in the menu.

@@ -2,7 +2,7 @@
 
 **Change:** 009-retire-and-penalty
 **Created:** 2026-12-25
-**Status:** 🟡 Draft
+**Status:** ✅ Verified
 
 ## Overview
 
@@ -34,25 +34,25 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 
 ## Acceptance Criteria
 
-- [ ] **AC-14** Retired hurt is not a wicket and the batter can come back; retired out is a wicket (unit).
-- [ ] **AC-15** Penalty runs add 5 to the chosen side's extras and total without using a ball (unit).
-- [ ] **AC-14, 15 (menu part)** Retire batter and Penalty runs work from the match menu, show on the scorecard, and can be undone (e2e).
-- [ ] **AC-76** When a batter is needed and only retired hurt batters are left, the scorer can bring one back or choose End innings. When nobody at all is left, the innings ends by itself (unit).
-- [ ] **AC-77** Penalty runs to the bowling side go to that side's innings: they start its next innings, or raise the target when it has already batted. Penalty runs that reach the target end the match (unit).
-- [ ] **AC-143** A retired out batter counts as out in the figures, with no wicket for a bowler; a retired hurt batter is not out. An innings closed with End innings counts its full overs in the net run rate (unit).
-- [ ] **AC-144** The replay refuses a retirement of a player who is not at the crease, a retired out batter who comes back, and an End innings while another batter can come in (unit).
-- [ ] **AC-145** Undo names what it removes. While the menu is open, the number keys do not score (e2e).
+- [x] **AC-14** Retired hurt is not a wicket and the batter can come back; retired out is a wicket (unit).
+- [x] **AC-15** Penalty runs add 5 to the chosen side's extras and total without using a ball (unit).
+- [x] **AC-14, 15 (menu part)** Retire batter and Penalty runs work from the match menu, show on the scorecard, and can be undone (e2e).
+- [x] **AC-76** When a batter is needed and only retired hurt batters are left, the scorer can bring one back or choose End innings. When nobody at all is left, the innings ends by itself (unit).
+- [x] **AC-77** Penalty runs to the bowling side go to that side's innings: they start its next innings, or raise the target when it has already batted. Penalty runs that reach the target end the match (unit).
+- [x] **AC-143** A retired out batter counts as out in the figures, with no wicket for a bowler; a retired hurt batter is not out. An innings closed with End innings counts its full overs in the net run rate (unit).
+- [x] **AC-144** The replay refuses a retirement of a player who is not at the crease, a retired out batter who comes back, and an End innings while another batter can come in (unit).
+- [x] **AC-145** Undo names what it removes. While the menu is open, the number keys do not score (e2e).
 
 **In every change**
-- [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
-- [ ] **AC-41** `npm test`, `npm run typecheck` and `npm run build` pass; Playwright e2e passes on Chromium at 375 px and 1280 px.
-- [ ] **AC-58 (SR-16)** A grep check finds no `dangerouslySetInnerHTML` in `app/`, `components/` or `lib/`; a team named `<img src=x onerror=alert(1)>` renders as text (e2e).
-- [ ] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
+- [x] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
+- [x] **AC-41** `npm test`, `npm run typecheck` and `npm run build` pass; Playwright e2e passes on Chromium at 375 px and 1280 px.
+- [x] **AC-58 (SR-16)** A grep check finds no `dangerouslySetInnerHTML` in `app/`, `components/` or `lib/`; a team named `<img src=x onerror=alert(1)>` renders as text (e2e).
+- [x] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
 
 **Security**
 No new requirement for this change. See `security-requirements.md`.
 
 ## Edge Cases
-- All batters retired hurt with no one left: innings ends; a returning batter can resume if the scorer undoes.
+- Only retired hurt batters are left: the scorer brings one back or taps End innings (AC-76). Undo opens the innings again.
 - Target reached with penalty runs.
 - The last pair: one batter retires hurt.
