@@ -165,7 +165,8 @@ export async function saveAction(matchId: string, version: number, change: Chang
       added.forEach((e, i) => refuseWicket(e.payload, balls[i].free));
     }
     const status = !result ? 'live' : result.kind === 'no_result' || result.kind === 'abandoned' ? 'abandoned' : 'completed';
-    if (match.status !== status) {
+    // A super over takes the tie back, also when the same save finishes it.
+    if (match.status !== status || ('add' in change && change.add.some((e) => e.kind === 'super_over_start'))) {
       if (match.status !== 'live') await inside(assertCanChange(match));
       const { rev } = await inside(update('matches', matchId, { status, result }));
       if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, ...figuresOf(state, after) } satisfies Figures });

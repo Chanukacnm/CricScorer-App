@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, matchOf, newCup, play, run, start, undo } from './__tests__/kit';
+import { act, matchOf, newCup, play, run, start, superOver, undo } from './__tests__/kit';
 import { stopMatch } from '../domain/actions';
 import { makeKnockout, setGroup } from './groups';
 import { chooseWinner, makeDraw } from './knockout';
@@ -40,6 +40,17 @@ describe('the leaders from the stored balls (AC-133)', () => {
     expect(await list(l.cup, 'runs')).toEqual(['1 Asha 6 (2 balls)', '1 Bees One 6 (2 balls)']);
     await archive('tournaments', l.cup);
     expect(await loadLeaders(l.cup)).toBeNull();
+  });
+
+  it('leaves out the super over (AC-150)', async () => {
+    const l = await newCup('league', ['Ants', 'Bees']);
+    await makeFixtures(l.cup, false);
+    const id = await play(l, l.teams[0], l.teams[1], 6), before = [await list(l.cup, 'runs'), await list(l.cup, 'best')];
+    await superOver(id, 6);
+    for (const lost of [false, true]) {
+      if (lost) await getDb().meta.clear();
+      expect([await list(l.cup, 'runs'), await list(l.cup, 'best')]).toEqual(before);
+    }
   });
 
   it('adds group and knockout matches; a walk-over has no figures', async () => {

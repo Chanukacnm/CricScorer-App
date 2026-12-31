@@ -1,4 +1,4 @@
-import { allExtras, calc, dismissal, ovs, rate, reducedText, resultText, tossText, type State } from '@/lib/domain/engine';
+import { allExtras, calc, dismissal, inningsName, ovs, rate, reducedText, resultText, tossText, type State } from '@/lib/domain/engine';
 
 const BAT_COLS = ['Batter', 'Dismissal', 'R', 'B', '4s', '6s', 'SR'];
 
@@ -19,7 +19,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
         return (
           <div className="inn" key={k}>
             <div className="innhd">
-              <h2>{T[inn.bat].name}</h2>
+              <h2>{T[inn.bat].name}{inn.so > 0 && ` · ${inningsName(m, k)}`}</h2>
               <span className="num">{c.tot}/{c.wk} <span className="note">({ovs(c.legal)} ov)</span></span>
             </div>
             {reduced && <p className="note">{reduced}</p>}
@@ -43,7 +43,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
             </div>
             <div className="ext"><span>Extras</span><span>{allExtras(c)} (wd {ex.wd}, nb {ex.nb}, b {ex.b}, lb {ex.lb}{c.pen > 0 && `, penalty ${c.pen}`})</span></div>
             <div className="tot"><span>Total</span><span>{c.tot}/{c.wk} · {ovs(c.legal)} ov · RR {rate(c.tot, c.legal)}</span></div>
-            {dnb.length > 0 && <p className="dnb">Did not bat: {dnb.join(', ')}</p>}
+            {!inn.so && dnb.length > 0 && <p className="dnb">Did not bat: {dnb.join(', ')}</p>}
             {c.fow.length > 0 && (
               <p className="fow"><b>Fall of wickets:</b> {c.fow.map(f => `${f.tot}/${f.wk} (${f.n}, ${f.ov})`).join(' · ')}</p>
             )}

@@ -17,11 +17,11 @@ export function oversBalls(s: State, k: number): number {
 
 /**
  * What the points table needs from the balls of a match. When the 2nd innings had fewer overs, the first side counts the
- * target less 1 over those overs, as in the ICC playing conditions, also when the scorer kept the target.
+ * target less 1 over those overs, as in the ICC playing conditions, also when the scorer kept the target. A super over does not count.
  */
-export const inningsScores = (s: State): InningsScore[] => s.inn.map((inn, k) => ({
+export const inningsScores = (s: State): InningsScore[] => s.inn.filter((inn) => !inn.so).map((inn, k) => ({
   team: s.cfg.teams[inn.bat].id,
-  ...(k === 0 && s.inn[1]?.overs < inn.overs ? { runs: target(s) - 1, balls: s.inn[1].overs * 6 } : { runs: inn.tot, balls: oversBalls(s, k) }),
+  ...(k === 0 && s.inn[1]?.overs < inn.overs ? { runs: target(s, 1) - 1, balls: s.inn[1].overs * 6 } : { runs: inn.tot, balls: oversBalls(s, k) }),
 }));
 
 const winnerOf = (r: MatchResult) => ('winner' in r ? r.winner : null);

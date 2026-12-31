@@ -1,4 +1,4 @@
-import { calc, type State } from '@/lib/domain/engine';
+import { calc, inningsName, type State } from '@/lib/domain/engine';
 import Chip from './Chip';
 
 export default function OversView({ m }: { m: State }) {
@@ -13,10 +13,10 @@ export default function OversView({ m }: { m: State }) {
         return (
           <div className="inn" key={k}>
             <div className="innhd">
-              <h2>{T[inn.bat].name} · runs per over</h2>
+              <h2>{T[inn.bat].name}{inn.so > 0 && ` · ${inningsName(m, k)}`} · runs per over</h2>
               <span className="num">{c.tot}/{c.wk}</span>
             </div>
-            <div className={`man ${k ? 'b' : ''}`} role="img" aria-label={`Runs per over for ${T[inn.bat].name}`}>
+            <div className={`man ${k % 2 ? 'b' : ''}`} role="img" aria-label={`Runs per over for ${T[inn.bat].name}${inn.so ? `, ${inningsName(m, k)}` : ''}`}>
               {cols.map((o, i) => (
                 <div className="col" key={i}>
                   {o && (

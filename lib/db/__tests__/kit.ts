@@ -1,6 +1,6 @@
 // Helpers for the tournament tests: a tournament with two players in each team, and matches scored ball by ball.
 import { expect } from 'vitest';
-import { playBall, setBowler, undoEvents, type BallInput } from '../../domain/actions';
+import { bringIn, playBall, setBowler, startSuperOver, undoEvents, type BallInput } from '../../domain/actions';
 import type { State } from '../../domain/engine';
 import type { EventDraft, Match, TournamentFormat } from '../../domain/types';
 import { loadMatch, saveAction, saveSetup, toRows, type MatchSetup } from '../matchStore';
@@ -35,6 +35,18 @@ export const run = (runs: number, wicket = false) => (s: State) => {
 export async function undo(id: string) {
   const s = (await loadMatch(id))!;
   await saveAction(id, s.version, { undo: undoEvents(s.events)[0].id });
+}
+
+/** Super over after a tie: the side that bats first makes 1 run and loses its wicket; the other side makes `made`. */
+export async function superOver(id: string, made: 0 | 1 | 6) {
+  await act(id, startSuperOver);
+  for (const runs of [1, made]) {
+    const { bat, bowl } = (await loadMatch(id))!.m.inn.at(-1)!;
+    for (const i of [0, 1]) await act(id, (s) => bringIn(s, s.cfg.teams[bat].xi[i].id));
+    await act(id, (s) => setBowler(s, s.cfg.teams[bowl].xi[1].id));
+    await act(id, run(runs));
+    if (runs !== 6) await act(id, run(0, true));
+  }
 }
 
 export const matchOf = async (cup: string, x: string, y: string) =>

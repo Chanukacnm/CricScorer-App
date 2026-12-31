@@ -28,6 +28,8 @@ export interface Ball {
 /** What happened between two balls. `at`: how many balls were bowled before it. `st` and `ns` were at the crease. */
 export type Mark = { at: number } & ({ k: 'pen'; runs: number } | { k: 'hurt' | 'out'; who: number; st: number | null; ns: number | null });
 export interface Innings {
+  /** The number of the super over, or 0 for the two main innings. */
+  so: number;
   /** Most overs. A reduction makes it less than the overs of the match. */
   overs: number;
   bat: TeamKey; bowl: TeamKey; ev: Ball[]; marks: Mark[];
@@ -76,14 +78,20 @@ export const tossText = ({ toss, teams }: Setup) => (toss ? `${teams[toss.winner
 export const isLegal = (b: Ball) => b.x !== 'wd' && b.x !== 'nb';
 const added = (b: Ball) => b.r + (isLegal(b) ? 0 : 1);
 
-const newInnings = (bat: TeamKey, overs: number): Innings =>
-  ({ overs, bat, bowl: other(bat), ev: [], marks: [], away: [], owe: 0, allOut: false, st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
+const newInnings = (bat: TeamKey, overs: number, so = 0): Innings =>
+  ({ so, overs, bat, bowl: other(bat), ev: [], marks: [], away: [], owe: 0, allOut: false, st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
 
-export const target = (s: State) => s.revised ?? s.inn[0].tot + 1;
+/** The target of the side that bats second, in the match or in the super over that innings k is part of. */
+export const target = (s: State, k = s.inn.length - 1) => (k < 2 ? s.revised : null) ?? s.inn[k - (k % 2)].tot + 1;
 
 function winOrTie(s: State): MatchResult {
-  const [a, b] = s.inn, side = (i: Innings) => s.cfg.teams[i.bat];
+  const [a, b] = s.inn.slice(-2), { so } = b, side = (i: Innings) => s.cfg.teams[i.bat];
   const short = target(s) - 1 - b.tot; // a revised target decides, not the runs of the first side
+  if (so) {
+    if (short === 0) return { kind: 'tie', text: `Match tied, ${so > 1 ? `${so} super overs` : 'super over'} tied` };
+    const won = side(short > 0 ? a : b);
+    return { kind: 'win', winner: won.id, text: `Match tied. ${won.name} won ${so > 1 ? `super over ${so}` : 'the super over'}` };
+  }
   if (short === 0) return { kind: 'tie', text: 'Match tied' };
   if (short > 0) return { kind: 'win', winner: side(a).id, text: `${side(a).name} won by ${pl(short, 'run')}` };
   return { kind: 'win', winner: side(b).id, text: `${side(b).name} won by ${pl(side(b).xi.length - 1 - b.wk, 'wicket')}` };
@@ -91,9 +99,19 @@ function winOrTie(s: State): MatchResult {
 
 const isOut = (inn: Innings, i: number) => inn.ev.some((b) => b.w?.who === i) || inn.marks.some((x) => x.k === 'out' && x.who === i);
 
+/** Batters who are or were in. */
+const batted = (inn: Innings) => new Set([inn, ...inn.ev, ...inn.marks.filter((x) => x.k !== 'pen')].flatMap((x) => [x.st, x.ns]).filter((i) => i !== null));
+/** The most batters and wickets of a side in a super over. */
+const SO_BATTERS = 3, SO_WICKETS = 2;
+/** A batter can come in: not in yet, or retired hurt. In a super over only 3 different players bat. */
+export function mayBat(inn: Innings, i: number): boolean {
+  const seen = batted(inn);
+  return inn.away.includes(i) || (!seen.has(i) && !(inn.so && seen.size >= SO_BATTERS));
+}
+
 /** A batter is needed, and only batters who are retired hurt are left. */
 export const onlyHurtLeft = (s: State, inn: Innings) => (inn.st === null || inn.ns === null) && inn.away.length > 0
-  && s.cfg.teams[inn.bat].xi.every((_, i) => i === inn.st || i === inn.ns || inn.away.includes(i) || isOut(inn, i));
+  && s.cfg.teams[inn.bat].xi.every((_, i) => inn.away.includes(i) || !mayBat(inn, i));
 
 /** Overs one bowler may bowl in this innings. */
 export const quotaOf = (inn: Innings) => Math.ceil(inn.overs / 5);
@@ -113,9 +131,16 @@ export function reduceBlocked(s: State, { innings, overs, revisedTarget }: { inn
 
 /** The line about a reduction of innings k, or null. */
 export function reducedText(s: State, k: number): string | null {
-  const { overs } = s.inn[k];
+  const { overs, so } = s.inn[k];
+  if (so) return null;
   if (k === 1 && s.revised !== null) return `Target revised to ${s.revised} from ${pl(overs, 'over')}`;
   return overs < s.cfg.overs ? `Reduced to ${pl(overs, 'over')}` : null;
+}
+
+/** The name of innings k, for headings. */
+export function inningsName(s: State, k: number): string {
+  const { so } = s.inn[k], half = k % 2 ? '2nd innings' : '1st innings';
+  return so ? `Super over${so > 1 ? ` ${so}` : ''}, ${half}` : half;
 }
 
 const LOST = 'a batter who is not out was replaced at the crease';
@@ -143,6 +168,14 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
   for (const e of live) {
     const fail = (why: string): never => { throw new MatchDataError(cfg.id, e.seq, why); };
     if (e.matchId !== cfg.id) fail(`belongs to match ${e.matchId}`);
+    if (e.kind === 'super_over_start') {
+      if (s.result?.kind !== 'tie') fail('a super over can start only after a tie');
+      if (e.innings !== s.inn.length + 1) fail(`starts innings ${e.innings}, but innings ${s.inn.length + 1} is next`);
+      const last = s.inn[s.inn.length - 1];
+      s.result = null;
+      s.inn.push(newInnings(last.bat, 1, last.so + 1)); // the side that batted last bats first
+      continue;
+    }
     if (s.result) fail(`a '${e.kind}' event after the match ended`);
     if (e.innings !== s.inn.length) fail(`is for innings ${e.innings}, but innings ${s.inn.length} is open`);
     const inn = s.inn[s.inn.length - 1];
@@ -157,6 +190,7 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         if (isOut(inn, i)) fail(`player ${e.payload.player} is already out`);
         const [to, from] = e.payload.end === 'striker' ? (['st', 'ns'] as const) : (['ns', 'st'] as const);
         if (inn[to] === i) fail(`player ${e.payload.player} is already at that end`);
+        if (inn.so && i !== inn[from] && !mayBat(inn, i)) fail(`player ${e.payload.player} would be batter ${SO_BATTERS + 1} of a super over`);
         if (inn[from] === i) inn[from] = null;
         if (moving !== null && moving !== i) fail(LOST);
         moving = inn[to];
@@ -164,9 +198,12 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         inn.away = inn.away.filter((x) => x !== i);
         break;
       }
-      case 'bowler_change':
-        inn.bw = pos(inn.bowl, e.payload.bowler);
+      case 'bowler_change': {
+        const i = pos(inn.bowl, e.payload.bowler);
+        if (inn.so && inn.ev.length && i !== inn.bw) fail('a super over has 1 bowler for each side');
+        inn.bw = i;
         break;
+      }
       case 'swap':
         [inn.st, inn.ns] = [inn.ns, inn.st];
         break;
@@ -185,10 +222,10 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
       case 'penalty': {
         const { side, runs } = e.payload;
         if (side === 'batting') addPenalty(inn, runs);
-        else if (s.inn.length === 1) inn.owe += runs;
+        else if (s.inn.length % 2) inn.owe += runs;
         else {
-          addPenalty(s.inn[0], runs);
-          if (s.revised !== null) s.revised += runs;
+          addPenalty(s.inn[s.inn.length - 2], runs);
+          if (!inn.so && s.revised !== null) s.revised += runs;
         }
         endIfDone(s, inn);
         break;
@@ -208,10 +245,11 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         break;
       }
       case 'result_override':
+        if (inn.so) fail('a super over cannot be stopped, the match is tied without it');
         s.result = { ...e.payload };
         break;
       default:
-        fail(`the engine has no rule for a '${e.kind}' event`);
+        fail(`the engine has no rule for a '${(e as MatchEvent).kind}' event`);
     }
   }
   if (moving !== null) throw new MatchDataError(cfg.id, live[live.length - 1].seq, LOST);
@@ -260,13 +298,13 @@ function applyBall(s: State, inn: Innings, b: Ball) {
 
 /** Closes the innings when it is over, and gives the result or opens the next innings. `noBatter`: the scorer ended it. */
 function endIfDone(s: State, inn: Innings, noBatter = false) {
-  const chasing = s.inn.length === 2;
-  const allOut = noBatter || inn.wk >= s.cfg.teams[inn.bat].xi.length - 1;
+  const chasing = s.inn.length % 2 === 0, last = s.cfg.teams[inn.bat].xi.length - 1;
+  const allOut = noBatter || inn.wk >= (inn.so ? Math.min(SO_WICKETS, last) : last);
   if (!allOut && inn.legal < inn.overs * 6 && !(chasing && inn.tot >= target(s))) return;
   inn.closed = true;
   inn.allOut = allOut;
   if (chasing) { s.result = winOrTie(s); return; }
-  const next = newInnings(inn.bowl, inn.overs);
+  const next = newInnings(inn.bowl, inn.overs, inn.so);
   s.inn.push(next);
   if (!inn.owe) return;
   addPenalty(next, inn.owe);
@@ -394,7 +432,7 @@ export function cardText(s: State): string {
   if (s.cfg.toss) t += `${tossText(s.cfg)}\n`;
   s.inn.forEach((inn, k) => {
     const c = calc(s, k);
-    t += `\n${T[inn.bat].name} ${c.tot}/${c.wk} (${ovs(c.legal)} ov)\n`;
+    t += `\n${T[inn.bat].name}${inn.so ? ` · ${inningsName(s, k)}` : ''} ${c.tot}/${c.wk} (${ovs(c.legal)} ov)\n`;
     const reduced = reducedText(s, k);
     if (reduced) t += `  ${reduced}\n`;
     for (const i of c.order) t += `  ${c.B[i].n} ${dismissal(c.B[i].out, c.B[i].hurt)} ${c.B[i].r} (${c.B[i].b})\n`;
