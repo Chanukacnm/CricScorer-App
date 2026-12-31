@@ -1,4 +1,4 @@
-import { calc, dismissal, extrasTotal, ovs, rate, resultText, tossText, type State } from '@/lib/domain/engine';
+import { allExtras, calc, dismissal, ovs, rate, resultText, tossText, type State } from '@/lib/domain/engine';
 
 const BAT_COLS = ['Batter', 'Dismissal', 'R', 'B', '4s', '6s', 'SR'];
 
@@ -28,7 +28,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
                 <tbody>
                   {c.order.map(i => {
                     const b = c.B[i];
-                    const cells = [b.n, dismissal(b.out), b.r, b.b, b.f, b.s, b.b ? ((b.r * 100) / b.b).toFixed(1) : '–'];
+                    const cells = [b.n, dismissal(b.out, b.hurt), b.r, b.b, b.f, b.s, b.b ? ((b.r * 100) / b.b).toFixed(1) : '–'];
                     return (
                       <tr key={i}>
                         {cells.map((v, j) => (
@@ -40,7 +40,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
                 </tbody>
               </table>
             </div>
-            <div className="ext"><span>Extras</span><span>{extrasTotal(ex)} (wd {ex.wd}, nb {ex.nb}, b {ex.b}, lb {ex.lb})</span></div>
+            <div className="ext"><span>Extras</span><span>{allExtras(c)} (wd {ex.wd}, nb {ex.nb}, b {ex.b}, lb {ex.lb}{c.pen > 0 && `, penalty ${c.pen}`})</span></div>
             <div className="tot"><span>Total</span><span>{c.tot}/{c.wk} · {ovs(c.legal)} ov · RR {rate(c.tot, c.legal)}</span></div>
             {dnb.length > 0 && <p className="dnb">Did not bat: {dnb.join(', ')}</p>}
             {c.fow.length > 0 && (

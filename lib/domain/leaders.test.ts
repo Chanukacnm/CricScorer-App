@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, setup, uuid } from './__tests__/kit';
-import { bringIn, playBall, setBowler, type BallInput } from './actions';
+import { bringIn, penalty, playBall, retire, setBowler, type BallInput } from './actions';
 import { calc } from './engine';
 import { leaders, playerFigures, type BatFigures, type BowlFigures, type LeaderList, type PlayerFigures } from './leaders';
 
@@ -65,6 +65,16 @@ describe('AC-131: equal players', () => {
 });
 
 describe('AC-132: the figures of a match are those of its scorecard', () => {
+  it('retired out is out for no bowler, retired hurt is not out (AC-143)', () => {
+    const g = new Game(setup());
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
+    g.add(playBall(g.state, { runs: 2, extra: 'none', boundary: false }));
+    g.add(retire(g.state, a(1), 'out')).add(bringIn(g.state, a(3))).add(retire(g.state, a(2), 'hurt')).add(penalty(g.state, 'batting'));
+    const all = playerFigures(g.state);
+    expect(all.bat.map((x) => [x.id, x.r, x.out])).toEqual([[a(1), 2, true], [a(2), 0, false], [a(3), 0, false]]);
+    expect(all.bowl.map((x) => [x.w, x.r])).toEqual([[0, 2]]);
+  });
+
   it('extras and run outs', () => {
     const g = new Game(setup({ overs: 1 }));
     g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));

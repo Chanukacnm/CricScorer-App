@@ -9,10 +9,10 @@ export type PointsRules = Pick<Tournament, 'pointsWin' | 'pointsTie' | 'pointsNr
 /** `nrr` is null while the team has no overs to divide by. `level`: only the order of the ids puts it below the row before. */
 export interface Standing { teamId: string; p: number; w: number; l: number; t: number; nr: number; pts: number; nrr: number | null; level: boolean }
 
-/** Balls of innings k that count for the net run rate: a side that is all out counts its full overs. */
+/** Balls of innings k that count for the net run rate: a side with no batter left counts its full overs. */
 export function oversBalls(s: State, k: number): number {
   const inn = s.inn[k];
-  return inn.wk >= s.cfg.teams[inn.bat].xi.length - 1 ? s.cfg.overs * 6 : inn.legal;
+  return inn.allOut ? s.cfg.overs * 6 : inn.legal;
 }
 
 /** What the points table needs from the balls of a match. */

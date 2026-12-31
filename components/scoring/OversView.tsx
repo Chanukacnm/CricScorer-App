@@ -29,6 +29,7 @@ export default function OversView({ m }: { m: State }) {
               ))}
             </div>
             <div className="axis">{cols.map((_, i) => <span key={i}>{i + 1}</span>)}</div>
+            {c.pen > 0 && <p className="note">{c.pen} penalty runs are in the total, but in no over.</p>}
             <div className="olist">
               {all.length ? all.map((o, i) => ({ o, i })).reverse().map(({ o, i }) => (
                 <div className="orow" key={i}>

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, setup, uuid } from './__tests__/kit';
-import { bringIn, playBall, setBowler } from './actions';
+import { bringIn, endInnings, playBall, retire, setBowler } from './actions';
 import { nrrText, oversBalls, standings, type FinishedMatch, type InningsScore } from './standings';
 import type { MatchResult } from './types';
 
@@ -77,6 +77,13 @@ describe('AC-26: balls that count, from the engine', () => {
       }
       expect([g.state.inn[0].closed, g.state.inn[0].legal, oversBalls(g.state, 0)]).toEqual([true, balls, 120]);
     }
+  });
+
+  it('the full overs when only a retired hurt batter was left (AC-143)', () => {
+    const g = new Game(setup({ overs: 2 }, 2));
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
+    one(g, 6).add(retire(g.state, a(2), 'hurt')).add(endInnings(g.state));
+    expect([g.state.inn[0].legal, g.state.inn[0].wk, oversBalls(g.state, 0)]).toEqual([1, 0, 12]);
   });
 
   it('the full overs when all out, else the legal balls', () => {

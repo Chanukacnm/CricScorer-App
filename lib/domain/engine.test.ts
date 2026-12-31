@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, MATCH, rows, setup, uuid } from './__tests__/kit';
-import { bringIn, playBall, setBowler, undoEvents, type BallInput } from './actions';
-import { battingFirst, cardText, tossText, calc, chipLabel, desc, dismissal, MatchDataError, replay, type Setup } from './engine';
+import { bringIn, endInnings, penalty, playBall, retire, setBowler, undoEvents, type BallInput } from './actions';
+import { allExtras, battingFirst, cardText, tossText, calc, chipLabel, desc, dismissal, MatchDataError, replay, type Setup } from './engine';
 import type { BallPayload, EventDraft, Wicket } from './types';
 
 const start = (over: Partial<Setup> = {}) => {
@@ -147,6 +147,129 @@ it('a free hit follows a no ball, and stays until a legal ball (AC-17)', () => {
   expect(last.state.inn.map((i) => i.free)).toEqual([true, false]);
 });
 
+describe('retired batters (AC-14, AC-76)', () => {
+  const card = (g: Game, k = 0) => { const c = calc(g.state, k); return c.order.map((i) => `${c.B[i].n} ${dismissal(c.B[i].out, c.B[i].hurt)} ${c.B[i].r}`); };
+  const same = (g: Game) => g.state.inn.forEach((i, k) => { const c = calc(g.state, k); expect([c.tot, c.wk, c.legal]).toEqual([i.tot, i.wk, i.legal]); });
+
+  it('retired hurt is no wicket, and the batter can come back', () => {
+    const g = play(start(), ball(2));
+    g.add(retire(g.state, a(1), 'hurt'));
+    expect([g.inn.st, g.inn.ns, g.inn.wk, calc(g.state, 0).pr]).toEqual([null, 1, 0, 0]);
+    g.add(bringIn(g.state, a(3)));
+    expect(card(g)).toEqual(['a1 retired hurt 2', 'a2 not out 0', 'a3 not out 0']);
+    expect(() => bringIn(g.state, a(1))).toThrow('Both batters are already in.');
+    play(g, ball(0, 'none', { type: 'bowled', playerOut: a(3) }));
+    expect(() => bringIn(g.state, a(2))).toThrow('already batted');
+    g.add(bringIn(g.state, a(1)));
+    play(g, ball(2));
+    expect(card(g)).toEqual(['a1 not out 4', 'a2 not out 0', 'a3 b b1 0']);
+    expect(cardText(g.state)).toContain('a1 not out 4 (2)');
+    same(g);
+  });
+
+  it('retired out is a wicket for nobody, and the batter cannot come back', () => {
+    const g = play(start(), ball(1), ball(0, 'nb'));
+    g.add(retire(g.state, a(1), 'out')); // the non-striker
+    expect([g.inn.st, g.inn.ns, g.inn.wk, g.inn.free, g.inn.legal]).toEqual([1, null, 1, true, 1]);
+    expect(() => bringIn(g.state, a(1))).toThrow('already batted');
+    const c = calc(g.state, 0);
+    expect([card(g)[0], c.W[0].w, c.fow]).toEqual(['a1 retired out 1', 0, [{ wk: 1, tot: 2, n: 'a1', ov: '0.1' }]]);
+    g.remove(undoEvents(g.events));
+    expect([g.inn.ns, g.inn.wk]).toEqual([0, 0]);
+    same(g);
+  });
+
+  it('keeps the batting order when a batter retires before the first ball', () => {
+    const g = start();
+    g.add(retire(g.state, a(2), 'hurt')).add(bringIn(g.state, a(3)));
+    expect(card(g)).toEqual(['a1 not out 0', 'a2 retired hurt 0', 'a3 not out 0']);
+  });
+
+  it('refuses what cannot be', () => {
+    const g = start();
+    expect(() => retire(g.state, a(3), 'hurt')).toThrow('Only a batter who is in can retire.');
+    expect(() => endInnings(g.state)).toThrow('Another batter can still come in.');
+    g.add(retire(g.state, a(1), 'hurt'));
+    expect(() => retire(g.state, a(2), 'hurt')).toThrow('Choose both batters first.');
+    expect(() => endInnings(g.state)).toThrow('Another batter can still come in.');
+  });
+
+  it('the last pair: a hurt batter comes back, or the scorer ends the innings', () => {
+    const g = new Game(setup({}, 3));
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
+    g.add(retire(g.state, a(1), 'out')).add(bringIn(g.state, a(3))).add(retire(g.state, a(3), 'hurt'));
+    expect([g.state.inn.length, g.inn.closed]).toEqual([1, false]);
+    const back = new Game(g.cfg).add(g.events.map(({ innings, kind, payload }) => ({ innings, kind, payload }) as EventDraft));
+    back.add(bringIn(back.state, a(3)));
+    expect([back.inn.st, back.inn.away]).toEqual([2, []]);
+    g.add(endInnings(g.state));
+    expect(g.state.inn.map((i) => [i.closed, i.allOut, i.wk])).toEqual([[true, true, 1], [false, false, 0]]);
+    g.remove(undoEvents(g.events));
+    expect(g.state.inn).toHaveLength(1);
+  });
+
+  it('the innings ends by itself when nobody at all is left', () => {
+    const g = new Game(setup({}, 3));
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
+    g.add(retire(g.state, a(1), 'out')).add(bringIn(g.state, a(3))).add(retire(g.state, a(2), 'out'));
+    expect(g.state.inn.map((i) => [i.closed, i.allOut])).toEqual([[true, true], [false, false]]);
+  });
+
+  it('gives the result when the chase ends with End innings', () => {
+    const g = new Game(setup({ overs: 1 }, 2));
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
+    play(g, ball(2), ball(0, 'none', { type: 'bowled', playerOut: a(1) }));
+    g.add(bringIn(g.state, b(1))).add(bringIn(g.state, b(2))).add(setBowler(g.state, a(1)));
+    play(g, ball(1)).add(retire(g.state, b(2), 'hurt')).add(endInnings(g.state));
+    expect(g.state.result).toMatchObject({ kind: 'win', text: 'Alpha won by 1 run' });
+    expect(card(g, 1)).toEqual(['b1 not out 1', 'b2 retired hurt 0']);
+  });
+});
+
+describe('penalty runs (AC-15, AC-77)', () => {
+  const second = (g: Game) => g.add(bringIn(g.state, b(1))).add(bringIn(g.state, b(2))).add(setBowler(g.state, a(1)));
+  const dots = Array.from({ length: 6 }, () => ball(0));
+
+  it('add 5 to the batting side, and to no ball, over, bowler or partnership', () => {
+    const g = play(start(), ball(1), ball(0, 'nb'));
+    g.add(penalty(g.state, 'batting'));
+    play(g, ball(0, 'none', { type: 'run_out', playerOut: a(1) }));
+    const c = calc(g.state, 0);
+    expect([c.tot, g.inn.tot, c.pen, allExtras(c), c.legal, c.cur.r, c.W[0].r]).toEqual([7, 7, 5, 6, 2, 2, 2]);
+    expect(c.fow[0].tot).toBe(7);
+    expect(g.inn.ev[2].free).toBe(true);
+    expect(cardText(g.state)).toContain('Extras 6');
+  });
+
+  it('for the bowling side start its next innings', () => {
+    const g = start({ overs: 1 });
+    g.add(penalty(g.state, 'bowling')).add(penalty(g.state, 'bowling'));
+    expect([g.inn.tot, g.inn.owe]).toEqual([0, 10]);
+    play(g, ball(6), ball(6), ...dots.slice(2));
+    expect(g.state.inn.map((i, k) => [i.tot, calc(g.state, k).tot, calc(g.state, k).pen])).toEqual([[12, 12, 0], [10, 10, 10]]);
+    expect(play(second(g), ball(3)).state.result).toMatchObject({ kind: 'win', text: 'Beta won by 3 wickets' });
+  });
+
+  it('for the side that has batted raise the target', () => {
+    const g = second(play(start({ overs: 1 }), ...dots));
+    g.add(penalty(g.state, 'bowling'));
+    expect([g.state.inn[0].tot, calc(g.state, 0).tot, g.state.result]).toEqual([5, 5, null]);
+    expect(play(g, ball(4)).state.result).toBeNull();
+    g.add(penalty(g.state, 'batting'));
+    expect(g.state.result).toMatchObject({ kind: 'win', text: 'Beta won by 3 wickets' });
+    expect(() => penalty(g.state, 'batting')).toThrow(/over/);
+    g.remove(undoEvents(g.events));
+    expect([g.state.result, g.inn.tot]).toEqual([null, 4]);
+  });
+
+  it('end the match when the runs that wait already pass the target', () => {
+    const g = start({ overs: 1 });
+    play(g.add(penalty(g.state, 'bowling')), ...dots);
+    expect(g.state.result).toMatchObject({ kind: 'win', text: 'Beta won by 3 wickets' });
+    expect(calc(g.state, 1).tot).toBe(5);
+  });
+});
+
 describe('stored events', () => {
   const p = (over: Partial<BallPayload> = {}): EventDraft =>
     ({ innings: 1, kind: 'ball', payload: { runs: 0, extra: 'none', boundary: false, striker: a(1), nonStriker: a(2), bowler: b(1), ...over } });
@@ -176,6 +299,8 @@ describe('stored events', () => {
     expect([s.inn[0].st, s.inn[0].ns]).toEqual([null, 0]);
   });
 
+  const gone = (player: string, mode: 'hurt' | 'out'): EventDraft => ({ innings: 1, kind: 'retire', payload: { player, mode } });
+  const end: EventDraft = { innings: 1, kind: 'innings_end', payload: {} };
   const cases: [string, EventDraft[], RegExp][] = [
     ['a batter outside the playing XI', [inn(uuid(999), 'striker')], /not in the playing XI of Alpha/],
     ['a batter of the other side', [inn(b(1), 'striker')], /not in the playing XI of Alpha/],
@@ -193,7 +318,14 @@ describe('stored events', () => {
     ['a fielder of the batting side', [...open, p({ wicket: { type: 'caught', playerOut: a(1), fielder: a(4) } })], /not in the playing XI of Beta/],
     ['an innings that is not open', [...open, bowl(a(1), 2)], /innings 2, but innings 1 is open/],
     ['a ball after the innings ended', [...open, ...Array.from({ length: 6 }, () => p()), p()], /innings 1, but innings 2 is open/],
-    ['a retired batter, until 009 adds the rule', [...open, { innings: 1, kind: 'retire', payload: { player: a(3), mode: 'hurt' } }], /no rule for a 'retire'/],
+    ['a retired batter who is not at the crease', [...open, gone(a(3), 'hurt')], /is not at the crease/],
+    ['a batter who retires twice', [...open, gone(a(1), 'hurt'), gone(a(1), 'out')], /is not at the crease/],
+    ['a retired batter of the other side', [...open, gone(b(1), 'out')], /not in the playing XI of Alpha/],
+    ['a retired out batter coming in again', [...open, gone(a(1), 'out'), inn(a(1), 'striker')], /already out/],
+    ['a ball before the retired batter is replaced', [...open, gone(a(1), 'hurt'), p()], /not the batters at the crease/],
+    ['an end of the innings with both batters in', [...open, end], /another batter can come in/],
+    ['an end of the innings while a new batter is left', [...open, gone(a(1), 'hurt'), end], /another batter can come in/],
+    ['an end of the innings before the opening batters', [end], /another batter can come in/],
     ['an event kind with no rule', [...open, { innings: 1, kind: 'super_over_start', payload: {} }], /no rule for a 'super_over_start'/],
   ];
   it.each(cases)('stops on %s and names the match and the event (AC-88)', (_name, drafts, why) => {

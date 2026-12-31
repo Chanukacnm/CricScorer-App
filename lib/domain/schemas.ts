@@ -210,6 +210,8 @@ export const matchEventSchema = z.discriminatedUnion('kind', [
   event('bowler_change', z.strictObject({ bowler: id })),
   event('batter_in', z.strictObject({ player: id, end: z.enum(BATTER_ENDS) })),
   event('swap', z.strictObject({})),
+  /** Only retired hurt batters are left, and none of them comes back. */
+  event('innings_end', z.strictObject({})),
   event('super_over_start', z.strictObject({})),
   event('result_override', z.strictObject({
     kind: z.enum(OVERRIDE_KINDS),

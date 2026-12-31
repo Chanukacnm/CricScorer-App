@@ -15,8 +15,8 @@ import OversView from './OversView';
 export type Tab = 'live' | 'card' | 'overs';
 /** `f` is the fielder: undefined is not chosen yet, null is "Not recorded". */
 export interface WicketDraft { t: Dismissal; who: 'st' | 'ns'; r: number; f?: string | null }
-/** What prepares the next action. `pick`: choosing another bowler. `allRun`: a 4 or 6 is no boundary. `note` goes with the next ball. */
-interface Draft { x: Extra | null; wk: WicketDraft | null; pick: boolean; allRun: boolean; note: string }
+/** What prepares the next action. `pick`: choosing another bowler. `menu`: the More panel is open. `allRun`: a 4 or 6 is no boundary. `note` goes with the next ball. */
+interface Draft { x: Extra | null; wk: WicketDraft | null; pick: boolean; menu: boolean; allRun: boolean; note: string }
 export interface UI extends Draft { m: State; events: MatchEvent[]; tab: Tab; err: string | null }
 /** What the scoring pad can do. */
 export interface Actions {
@@ -28,7 +28,7 @@ export interface Actions {
   openWicket: () => void;
   undo: () => void;
 }
-const NO_DRAFT: Draft = { x: null, wk: null, pick: false, allRun: false, note: '' };
+const NO_DRAFT: Draft = { x: null, wk: null, pick: false, menu: false, allRun: false, note: '' };
 
 const TABS: [Tab, string][] = [['live', 'Live'], ['card', 'Scorecard'], ['overs', 'Overs']];
 
@@ -78,9 +78,10 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
     try {
       const next = step(cur.current);
       if (!next) return;
-      // What was chosen for the next ball stays chosen after a swap or a new bowler, until a ball or Undo.
-      const keep = 'add' in next.change && next.change.add.every(e => e.kind !== 'ball');
-      show({ ...(keep ? { pick: false } : NO_DRAFT), events: next.events, m: next.m });
+      // What was chosen for the next ball stays chosen until a ball, Undo, or the end of the innings.
+      const keep = 'add' in next.change && next.change.add.every(e => e.kind !== 'ball')
+        && !next.m.result && next.m.inn.length === cur.current.m.inn.length;
+      show({ ...(keep ? { pick: false, menu: false } : NO_DRAFT), events: next.events, m: next.m });
       void saver.current!.save(next.change);
     } catch (e) {
       console.error('CricScorer: action failed', e);
@@ -121,7 +122,7 @@ export default function Scorer({ matchId, stored }: { matchId: string; stored: S
       const t = e.target as HTMLElement;
       if (s.tab !== 'live' || t.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
       const inn = s.m.inn[s.m.inn.length - 1];
-      if (s.m.result || inn.st == null || inn.ns == null || inn.bw == null || s.wk || s.pick) return;
+      if (s.m.result || inn.st == null || inn.ns == null || inn.bw == null || s.wk || s.pick || s.menu) return;
       if (/^[0-6]$/.test(e.key)) pad.tapRuns(+e.key);
       else if (e.key === 'w') pad.openWicket();
       else if (e.key === 'u') pad.undo();

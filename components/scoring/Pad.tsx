@@ -1,9 +1,13 @@
-import { bowlerBlocked, bringIn, setBowler, swapStrike } from '@/lib/domain/actions';
-import { calc, liveEvents, ovs, resultText, XN, type Extra } from '@/lib/domain/engine';
+import { bowlerBlocked, bringIn, endInnings, setBowler, swapStrike, undoEvents } from '@/lib/domain/actions';
+import { calc, liveEvents, onlyHurtLeft, ovs, resultText, XN, type Extra } from '@/lib/domain/engine';
 import Link from 'next/link';
+import MatchMenu from './MatchMenu';
 import NoteField from './NoteField';
 import type { Actions, UI } from './Scorer';
 import WicketPanel from './WicketPanel';
+
+/** What Undo removes, for its button. */
+const UNDO: Partial<Record<string, string>> = { ball: 'ball', retire: 'retirement', penalty: 'penalty', innings_end: 'end of innings' };
 
 interface Props { s: UI; pad: Actions; onCopy: () => void; copyMsg: string }
 
@@ -12,7 +16,8 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   const T = m.cfg.teams;
   // Without a stored toss the first event says who bats first, so it must stay.
   const canUndo = liveEvents(s.events).length > (m.cfg.first ? 0 : 1);
-  const undoButton = canUndo && <div className="tools"><button onClick={pad.undo}>Undo last {m.inn[0].ev.length ? 'ball' : 'choice'}</button></div>;
+  const undoText = `Undo last ${UNDO[undoEvents(s.events)[0]?.kind] ?? 'choice'}`;
+  const undoButton = canUndo && <button onClick={pad.undo}>{undoText}</button>;
 
   if (m.result) {
     return (
@@ -20,7 +25,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
         <p className="result">{resultText(m.result)}</p>
         <p className="note">Full figures are on the Scorecard tab.</p>
         <div className="tools">
-          <button onClick={pad.undo}>Undo last ball</button>
+          {undoButton}
           <button onClick={onCopy}>Copy scorecard</button>
           <Link className="btn pri" href="/match?new=1">New match</Link>
         </div>
@@ -30,17 +35,22 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   }
 
   if (inn.st == null || inn.ns == null) {
-    const lastOut = c.fow.at(-1), opening = !inn.ev.length;
+    // A retirement after the last ball, else the last wicket.
+    const left = inn.marks.findLast(x => x.k !== 'pen' && x.at === inn.ev.length), lastOut = c.fow.at(-1);
+    const hurt = left?.k === 'hurt' ? c.B[left.who].n : null, opening = !inn.ev.length && !left, onlyHurt = onlyHurtLeft(m, inn);
     return (
       <>
         <h2>{opening ? `Opening batters · ${T[inn.bat].name}` : 'Next batter'}</h2>
-        <p className="hint">{opening ? (inn.st == null ? 'Who faces the first ball?' : 'Who is at the other end?') : `${lastOut ? `${lastOut.n} is out. ` : ''}Who comes in?`}</p>
+        <p className="hint">{opening ? (inn.st == null ? 'Who faces the first ball?' : 'Who is at the other end?') : `${hurt ? `${hurt} is retired hurt. ` : lastOut ? `${lastOut.n} is out. ` : ''}${onlyHurt ? 'Only retired hurt batters are left. Does one come back?' : 'Who comes in?'}`}</p>
         <div className="opts">
-          {c.B.map(b => b.in ? null : (
-            <button key={b.id} onClick={() => pad.act(n => bringIn(n, b.id))}>{b.n}</button>
+          {c.B.map(b => b.in && !b.hurt ? null : (
+            <button key={b.id} onClick={() => pad.act(n => bringIn(n, b.id))}>{b.n}{b.hurt && <small>retired hurt, {b.r} ({b.b})</small>}</button>
           ))}
         </div>
-        {undoButton}
+        <div className="tools">
+          {undoButton}
+          {onlyHurt && <button onClick={() => pad.act(endInnings)}>End innings</button>}
+        </div>
       </>
     );
   }
@@ -65,12 +75,13 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
             );
           })}
         </div>
-        {undoButton}
+        <div className="tools">{undoButton}</div>
       </>
     );
   }
 
   if (s.wk) return <WicketPanel s={s} wk={s.wk} pad={pad} />;
+  if (s.menu) return <MatchMenu s={s} pad={pad} />;
 
   const byeMode = s.x === 'b' || s.x === 'lb', canBeFour = !s.x || s.x === 'nb';
   return (
@@ -99,6 +110,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
         <button disabled={c.cur.b.length > 0} title={c.cur.b.length ? 'Only before the first ball of an over' : undefined}
           onClick={() => pad.show({ pick: true })}>Change bowler</button>
         <button aria-pressed={canBeFour && s.allRun} disabled={!canBeFour} onClick={() => pad.show({ allRun: !s.allRun })}>All run, no boundary</button>
+        <button onClick={() => pad.show({ menu: true })}>More</button>
       </div>
       <NoteField note={s.note} pad={pad} />
     </>

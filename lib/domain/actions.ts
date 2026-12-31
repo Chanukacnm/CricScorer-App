@@ -1,7 +1,7 @@
 // What a scorer can do. Each action checks the rules on the current state and returns the
 // events to store. It changes nothing itself: the caller saves the events and replays.
 
-import { calc, liveEvents, type Innings, type State } from './engine';
+import { calc, liveEvents, onlyHurtLeft, type Innings, type State } from './engine';
 import type { BallPayload, Dismissal, EventDraft, MatchEvent, Wicket } from './types';
 
 export interface BallInput { runs: number; extra: BallPayload['extra']; boundary: boolean; wicket?: Wicket; commentary?: string }
@@ -56,7 +56,7 @@ export function bringIn(s: State, player: string): EventDraft[] {
   if (inn.st !== null && inn.ns !== null) throw new Error('Both batters are already in.');
   const b = calc(s, s.inn.length - 1).B.find((x) => x.id === player);
   if (!b) throw new Error('This player is not in the batting side.');
-  if (b.in) throw new Error(`${b.n} has already batted.`);
+  if (b.in && !b.hurt) throw new Error(`${b.n} has already batted.`);
   return [{ innings: s.inn.length, kind: 'batter_in', payload: { player, end: inn.st === null ? 'striker' : 'non_striker' } }];
 }
 
@@ -74,6 +74,26 @@ export function setBowler(s: State, player: string): EventDraft[] {
   const why = bowlerBlocked(s, player);
   if (why) throw new Error(`This player cannot bowl this over (${why}).`);
   return [{ innings: s.inn.length, kind: 'bowler_change', payload: { bowler: player } }];
+}
+
+/** One of the two batters leaves. `hurt` is no wicket and they can come back; `out` is a wicket. */
+export function retire(s: State, player: string, mode: 'hurt' | 'out'): EventDraft[] {
+  const inn = open(s);
+  if (inn.st === null || inn.ns === null) throw new Error('Choose both batters first.');
+  if (player !== batter(s, inn, inn.st) && player !== batter(s, inn, inn.ns)) throw new Error('Only a batter who is in can retire.');
+  return [{ innings: s.inn.length, kind: 'retire', payload: { player, mode } }];
+}
+
+/** 5 penalty runs. `side` is the side that gets them. */
+export function penalty(s: State, side: 'batting' | 'bowling'): EventDraft[] {
+  open(s);
+  return [{ innings: s.inn.length, kind: 'penalty', payload: { side, runs: 5 } }];
+}
+
+/** Ends the innings when only retired hurt batters are left and none comes back. */
+export function endInnings(s: State): EventDraft[] {
+  if (!onlyHurtLeft(s, open(s))) throw new Error('Another batter can still come in.');
+  return [{ innings: s.inn.length, kind: 'innings_end', payload: {} }];
 }
 
 export function swapStrike(s: State): EventDraft[] {
