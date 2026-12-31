@@ -47,6 +47,7 @@ const events = [
   { ...ev, kind: 'bowler_change', payload: { bowler: u(11) } },
   { ...ev, kind: 'batter_in', payload: { player: u(13), end: 'striker' } },
   { ...ev, kind: 'swap', payload: {} },
+  { ...ev, kind: 'innings_end', payload: {} },
   { ...ev, kind: 'super_over_start', payload: {} },
   { ...ev, kind: 'result_override', payload: { kind: 'abandoned', reason: 'Rain' } },
 ];

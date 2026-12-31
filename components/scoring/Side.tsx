@@ -1,4 +1,4 @@
-import { calc, desc, extrasTotal, ovs, rate, WICKET_NAMES, type State } from '@/lib/domain/engine';
+import { allExtras, calc, desc, ovs, rate, WICKET_NAMES, type State } from '@/lib/domain/engine';
 import Chip from './Chip';
 
 export default function Side({ m }: { m: State }) {
@@ -38,7 +38,7 @@ export default function Side({ m }: { m: State }) {
         </table>
         <div className="part">
           <span>Partnership <b>{c.pr}</b> ({c.prb})</span>
-          <span>Extras <b>{extrasTotal(c.ext)}</b></span>
+          <span>Extras <b>{allExtras(c)}</b></span>
           {lastW && <span>Last wkt {lastW.n} {lastW.tot}/{lastW.wk}</span>}
         </div>
       </div>

@@ -8,7 +8,7 @@
 import { extrasTotal, other, ovs, pl, rate, XN, type Extra, type TeamKey } from './scoring';
 import type { BallPayload, Dismissal, MatchEvent, MatchResult, TossDecision } from './types';
 
-export { extrasTotal, ovs, pl, rate, XN, type Extra };
+export { ovs, pl, rate, XN, type Extra };
 
 export interface Person { id: string; name: string }
 export interface Side { id: string; name: string; xi: Person[]; keeper: string | null }
@@ -25,8 +25,16 @@ export interface Ball {
   w: { t: Dismissal; who: number; fielder: number | null } | null;
   st: number; ns: number; bw: number;
 }
+/** What happened between two balls. `at`: how many balls were bowled before it. `st` and `ns` were at the crease. */
+export type Mark = { at: number } & ({ k: 'pen'; runs: number } | { k: 'hurt' | 'out'; who: number; st: number | null; ns: number | null });
 export interface Innings {
-  bat: TeamKey; bowl: TeamKey; ev: Ball[];
+  bat: TeamKey; bowl: TeamKey; ev: Ball[]; marks: Mark[];
+  /** Batters who are retired hurt and did not come back. */
+  away: number[];
+  /** Penalty runs that the bowling side gets when it bats next. */
+  owe: number;
+  /** Closed because no batter was left. */
+  allOut: boolean;
   st: number | null; ns: number | null; bw: number | null; closed: boolean;
   tot: number; wk: number; legal: number;
   /** The next ball is a free hit: a no ball, and no legal ball after it yet. */
@@ -34,8 +42,8 @@ export interface Innings {
 }
 export interface State { cfg: Setup; inn: Innings[]; result: MatchResult | null }
 
-export interface Out { t: Dismissal; bw: string; fielder: string | null; byKeeper: boolean }
-export interface BatStat { id: string; n: string; r: number; b: number; f: number; s: number; out: Out | null; in: boolean }
+export interface Out { t: Dismissal | 'retired_out'; bw: string; fielder: string | null; byKeeper: boolean }
+export interface BatStat { id: string; n: string; r: number; b: number; f: number; s: number; out: Out | null; in: boolean; hurt: boolean }
 export interface BowlStat { id: string; n: string; bl: number; r: number; w: number; m: number }
 export interface Over { b: Ball[]; r: number; br: number; w: number; bw: number | null }
 export interface LogLine { e: Ball; ball: string; bwn: string; btn: string; outn: string }
@@ -43,6 +51,8 @@ export interface Fow { wk: number; tot: number; n: string; ov: string }
 export interface InningsCalc {
   B: BatStat[]; W: BowlStat[]; ext: Record<Extra, number>; overs: Over[]; cur: Over;
   log: LogLine[]; fow: Fow[]; order: number[]; tot: number; wk: number; legal: number;
+  /** Penalty runs. They are in `tot`, but not in `ext`, an over or the partnership. */
+  pen: number;
   /** Runs and balls of the current partnership. */
   pr: number; prb: number;
 }
@@ -64,7 +74,7 @@ export const isLegal = (b: Ball) => b.x !== 'wd' && b.x !== 'nb';
 const added = (b: Ball) => b.r + (isLegal(b) ? 0 : 1);
 
 const newInnings = (bat: TeamKey): Innings =>
-  ({ bat, bowl: other(bat), ev: [], st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
+  ({ bat, bowl: other(bat), ev: [], marks: [], away: [], owe: 0, allOut: false, st: null, ns: null, bw: null, closed: false, tot: 0, wk: 0, legal: 0, free: false });
 
 export const target = (s: State) => s.inn[0].tot + 1;
 
@@ -74,6 +84,12 @@ function winOrTie(s: State): MatchResult {
   if (a.tot > b.tot) return { kind: 'win', winner: side(a).id, text: `${side(a).name} won by ${pl(a.tot - b.tot, 'run')}` };
   return { kind: 'win', winner: side(b).id, text: `${side(b).name} won by ${pl(side(b).xi.length - 1 - b.wk, 'wicket')}` };
 }
+
+const isOut = (inn: Innings, i: number) => inn.ev.some((b) => b.w?.who === i) || inn.marks.some((x) => x.k === 'out' && x.who === i);
+
+/** A batter is needed, and only batters who are retired hurt are left. */
+export const onlyHurtLeft = (s: State, inn: Innings) => (inn.st === null || inn.ns === null) && inn.away.length > 0
+  && s.cfg.teams[inn.bat].xi.every((_, i) => i === inn.st || i === inn.ns || inn.away.includes(i) || isOut(inn, i));
 
 const LOST = 'a batter who is not out was replaced at the crease';
 
@@ -111,13 +127,14 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
     switch (e.kind) {
       case 'batter_in': {
         const i = pos(inn.bat, e.payload.player);
-        if (inn.ev.some((b) => b.w?.who === i)) fail(`player ${e.payload.player} is already out`);
+        if (isOut(inn, i)) fail(`player ${e.payload.player} is already out`);
         const [to, from] = e.payload.end === 'striker' ? (['st', 'ns'] as const) : (['ns', 'st'] as const);
         if (inn[to] === i) fail(`player ${e.payload.player} is already at that end`);
         if (inn[from] === i) inn[from] = null;
         if (moving !== null && moving !== i) fail(LOST);
         moving = inn[to];
         inn[to] = i;
+        inn.away = inn.away.filter((x) => x !== i);
         break;
       }
       case 'bowler_change':
@@ -128,6 +145,27 @@ export function replay(cfg: Setup, events: MatchEvent[]): State {
         break;
       case 'ball':
         applyBall(s, inn, toBall(e.payload, inn, pos, fail));
+        break;
+      case 'retire': {
+        const { player, mode } = e.payload, who = pos(inn.bat, player), { st, ns } = inn;
+        if (who !== st && who !== ns) fail(`player ${player} is not at the crease`);
+        inn.marks.push({ at: inn.ev.length, k: mode, who, st, ns });
+        if (who === st) inn.st = null; else inn.ns = null;
+        if (mode === 'out') inn.wk++; else inn.away.push(who);
+        endIfDone(s, inn);
+        break;
+      }
+      case 'penalty': {
+        const { side, runs } = e.payload;
+        if (side === 'batting') addPenalty(inn, runs);
+        else if (s.inn.length === 1) inn.owe += runs;
+        else addPenalty(s.inn[0], runs);
+        endIfDone(s, inn);
+        break;
+      }
+      case 'innings_end':
+        if (!onlyHurtLeft(s, inn)) fail('the innings cannot end, another batter can come in');
+        endIfDone(s, inn, true);
         break;
       default:
         fail(`the engine has no rule for a '${e.kind}' event`);
@@ -154,6 +192,11 @@ function toBall(p: BallPayload, inn: Innings, pos: Pos, fail: (why: string) => n
   return b;
 }
 
+function addPenalty(inn: Innings, runs: number) {
+  inn.marks.push({ at: inn.ev.length, k: 'pen', runs });
+  inn.tot += runs;
+}
+
 /** Adds one ball: score, strike, end of over, end of innings and result. */
 function applyBall(s: State, inn: Innings, b: Ball) {
   inn.ev.push(b);
@@ -169,12 +212,22 @@ function applyBall(s: State, inn: Innings, b: Ball) {
     [inn.st, inn.ns] = [inn.ns, inn.st];
     inn.bw = null;
   }
+  endIfDone(s, inn);
+}
+
+/** Closes the innings when it is over, and gives the result or opens the next innings. `noBatter`: the scorer ended it. */
+function endIfDone(s: State, inn: Innings, noBatter = false) {
   const chasing = s.inn.length === 2;
-  const allOut = inn.wk >= s.cfg.teams[inn.bat].xi.length - 1;
+  const allOut = noBatter || inn.wk >= s.cfg.teams[inn.bat].xi.length - 1;
   if (!allOut && inn.legal < s.cfg.overs * 6 && !(chasing && inn.tot >= target(s))) return;
   inn.closed = true;
-  if (chasing) s.result = winOrTie(s);
-  else s.inn.push(newInnings(inn.bowl));
+  inn.allOut = allOut;
+  if (chasing) { s.result = winOrTie(s); return; }
+  const next = newInnings(inn.bowl);
+  s.inn.push(next);
+  if (!inn.owe) return;
+  addPenalty(next, inn.owe);
+  endIfDone(s, next); // the penalty runs alone can pass the target
 }
 
 const emptyOver = (): Over => ({ b: [], r: 0, br: 0, w: 0, bw: null });
@@ -184,14 +237,28 @@ export function calc(s: State, k: number): InningsCalc {
   const inn = s.inn[k];
   if (!inn) throw new Error(`Innings ${k + 1} does not exist`);
   const bat = s.cfg.teams[inn.bat].xi, bowl = s.cfg.teams[inn.bowl].xi, keeper = s.cfg.teams[inn.bowl].keeper;
-  const B: BatStat[] = bat.map((p) => ({ id: p.id, n: p.name, r: 0, b: 0, f: 0, s: 0, out: null, in: false }));
+  const B: BatStat[] = bat.map((p, i) => ({ id: p.id, n: p.name, r: 0, b: 0, f: 0, s: 0, out: null, in: false, hurt: inn.away.includes(i) }));
   const W: BowlStat[] = bowl.map((p) => ({ id: p.id, n: p.name, bl: 0, r: 0, w: 0, m: 0 }));
   const ext: Record<Extra, number> = { wd: 0, nb: 0, b: 0, lb: 0 };
   const overs: Over[] = [], log: LogLine[] = [], fow: Fow[] = [], order: number[] = [];
-  let tot = 0, wk = 0, legal = 0, pr = 0, prb = 0, cur = emptyOver();
+  let tot = 0, wk = 0, legal = 0, pen = 0, pr = 0, prb = 0, cur = emptyOver();
   const see = (i: number | null) => { if (i !== null && !B[i].in) { B[i].in = true; order.push(i); } };
 
-  for (const e of inn.ev) {
+  const marksAt = (at: number) => {
+    for (const x of inn.marks) {
+      if (x.at !== at) continue;
+      if (x.k === 'pen') { tot += x.runs; pen += x.runs; continue; }
+      see(x.st); see(x.ns);
+      pr = 0; prb = 0;
+      if (x.k === 'hurt') continue;
+      wk++;
+      B[x.who].out = { t: 'retired_out', bw: '', fielder: null, byKeeper: false };
+      fow.push({ wk, tot, n: B[x.who].n, ov: ovs(legal) });
+    }
+  };
+
+  for (const [at, e] of inn.ev.entries()) {
+    marksAt(at);
     see(e.st); see(e.ns);
     const w = W[e.bw], bt = B[e.st], add = added(e), ok = isLegal(e), bye = e.x === 'b' || e.x === 'lb';
     const ball = `${Math.floor(legal / 6)}.${(legal % 6) + 1}`;
@@ -224,13 +291,14 @@ export function calc(s: State, k: number): InningsCalc {
       overs.push(cur); cur = emptyOver();
     }
   }
+  marksAt(inn.ev.length);
   see(inn.st); see(inn.ns);
-  return { B, W, ext, overs, cur, log, fow, order, tot, wk, legal, pr, prb };
+  return { B, W, ext, overs, cur, log, fow, order, tot, wk, legal, pen, pr, prb };
 }
 
 /** Scorecard text of how a batter got out. Without a stored fielder it stays as in version 1. */
-export function dismissal(o: Out | null): string {
-  if (!o) return 'not out';
+export function dismissal(o: Out | null, hurt = false): string {
+  if (!o) return hurt ? 'retired hurt' : 'not out';
   const f = o.fielder && `${o.byKeeper ? '†' : ''}${o.fielder}`;
   switch (o.t) {
     case 'bowled': return `b ${o.bw}`;
@@ -239,6 +307,7 @@ export function dismissal(o: Out | null): string {
     case 'lbw': return `lbw b ${o.bw}`;
     case 'stumped': return f ? `st ${f} b ${o.bw}` : `st b ${o.bw}`;
     case 'hit_wicket': return `hit wkt b ${o.bw}`;
+    case 'retired_out': return 'retired out';
     case 'run_out': return f ? `run out (${f})` : 'run out';
   }
 }
@@ -248,6 +317,9 @@ export const WICKET_NAMES: Record<Dismissal, string> = {
   bowled: 'Bowled', caught: 'Caught', caught_and_bowled: 'Caught and bowled', lbw: 'LBW',
   run_out: 'Run out', stumped: 'Stumped', hit_wicket: 'Hit wicket',
 };
+
+/** All extras of an innings, with the penalty runs. */
+export const allExtras = (c: InningsCalc) => extrasTotal(c.ext) + c.pen;
 
 export const resultText = (r: MatchResult) => ('text' in r ? r.text : r.reason);
 
@@ -279,8 +351,8 @@ export function cardText(s: State): string {
   s.inn.forEach((inn, k) => {
     const c = calc(s, k);
     t += `\n${T[inn.bat].name} ${c.tot}/${c.wk} (${ovs(c.legal)} ov)\n`;
-    for (const i of c.order) t += `  ${c.B[i].n} ${dismissal(c.B[i].out)} ${c.B[i].r} (${c.B[i].b})\n`;
-    t += `  Extras ${extrasTotal(c.ext)}\n Bowling:\n`;
+    for (const i of c.order) t += `  ${c.B[i].n} ${dismissal(c.B[i].out, c.B[i].hurt)} ${c.B[i].r} (${c.B[i].b})\n`;
+    t += `  Extras ${allExtras(c)}\n Bowling:\n`;
     for (const w of c.W) if (w.bl || w.r) t += `  ${w.n} ${ovs(w.bl)}-${w.m}-${w.r}-${w.w}\n`;
   });
   return s.result ? `${t}\n${resultText(s.result)}\n` : t;

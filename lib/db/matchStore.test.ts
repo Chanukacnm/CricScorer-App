@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bringIn, playBall, refuseWicket, setBowler, undoEvents } from '../domain/actions';
+import { bringIn, penalty, playBall, refuseWicket, retire, setBowler, undoEvents } from '../domain/actions';
 import { calc, cardText } from '../domain/engine';
 import * as v1 from '../domain/scoring';
 import { newMatch, sampleMatch } from '../domain/scoring';
@@ -84,6 +84,47 @@ describe('AC-68: load and save one action', () => {
     expect(await match()).toEqual(['completed', 'Reds won by 4 runs']);
     await step((s) => ({ undo: undoEvents(s.events)[0].id }));
     expect(await match()).toEqual(['live', null]);
+  });
+});
+
+describe('AC-15, AC-144: penalty and retirement at save', () => {
+  it('ends the match with penalty runs, keeps its figures, and Undo opens it again', async () => {
+    const teams = { A: { name: 'Reds', pl: ['Ann', 'Bob'] }, B: { name: 'Blues', pl: ['Cat', 'Dan'] } };
+    const id = await saveLegacyMatch(newMatch({ teams, overs: 1, first: 'A' }));
+    const step = async (make: (m: StoredMatch['m']) => Parameters<typeof toRows>[2]) => {
+      const s = (await loadMatch(id))!;
+      return saveAction(id, s.version, { add: toRows(id, s.events, make(s.m)) });
+    };
+    const match = async () => { const m = (await getDb().matches.get(id))!; return [m.status, m.result && 'text' in m.result && m.result.text]; };
+    await step((m) => setBowler(m, m.cfg.teams.B.xi[0].id));
+    await step((m) => playBall(m, { runs: 3, extra: 'none', boundary: false }));
+    await step((m) => penalty(m, 'bowling'));
+    await step((m) => retire(m, m.cfg.teams.A.xi[0].id, 'out')); // all out for 3, and Blues start with 5
+    expect(await match()).toEqual(['completed', 'Blues won by 1 wicket']);
+    expect((await getDb().meta.get(`figures:${id}`))?.value).toMatchObject({ innings: [{ runs: 3, balls: 6 }, { runs: 5, balls: 0 }] });
+    const s = (await loadMatch(id))!;
+    await saveAction(id, s.version, { undo: undoEvents(s.events)[0].id });
+    expect(await match()).toEqual(['live', null]);
+  });
+
+  it('saves a match that ends without a ball', async () => {
+    const teams = { A: { name: 'Reds', pl: ['Ann', 'Bob'] }, B: { name: 'Blues', pl: ['Cat', 'Dan'] } };
+    const id = await saveLegacyMatch(newMatch({ teams, overs: 1, first: 'A' }));
+    for (const make of [(m: StoredMatch['m']) => penalty(m, 'bowling'), (m: StoredMatch['m']) => retire(m, m.cfg.teams.A.xi[0].id, 'out')]) {
+      const s = (await loadMatch(id))!;
+      await saveAction(id, s.version, { add: toRows(id, s.events, make(s.m)) });
+    }
+    expect((await getDb().matches.get(id))?.status).toBe('completed');
+    expect((await getDb().meta.get(`figures:${id}`))?.value).toMatchObject({ at: (await loadMatch(id))!.events[0].createdAt });
+  });
+
+  it('refuses a retirement of a player who is not in, and an early end of the innings', async () => {
+    const { id, was } = await open();
+    const before = await rows(), inn = was.m.inn[1], who = was.m.cfg.teams[inn.bat].xi.find((_, i) => i !== inn.st && i !== inn.ns)!.id;
+    const save = (draft: Parameters<typeof toRows>[2][0]) => saveAction(id, was.version, { add: toRows(id, was.events, [draft]) });
+    await expect(save({ innings: 2, kind: 'retire', payload: { player: who, mode: 'hurt' } })).rejects.toThrow(/not at the crease/);
+    await expect(save({ innings: 2, kind: 'innings_end', payload: {} })).rejects.toThrow(/another batter can come in/);
+    expect(await rows()).toEqual(before);
   });
 });
 

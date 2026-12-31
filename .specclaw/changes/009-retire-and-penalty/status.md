@@ -2,7 +2,7 @@
 
 **Change:** 009-retire-and-penalty
 **Started:** 2026-12-25
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-31
 
 ## Progress
 
@@ -13,7 +13,8 @@
 | Design | - | - |
 | Tasks | ✅ Done |  |
 | Build | - | - |
-| Verify | - | - |
+| Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/19 |
 
 ## Task Progress
 

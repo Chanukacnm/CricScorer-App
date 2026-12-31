@@ -53,6 +53,7 @@ CricScorer is an offline-first cricket scoring web app. Next.js 16 App Router, R
 
 ## Recent Decisions
 
+- 2026-12-31: Change 009: penalties and retirements are marks between the balls (`Innings.marks`), never balls. Only `endIfDone` in the engine closes an innings. The new event kind `innings_end` is accepted only when nobody but retired hurt batters is left.
 - 2026-12-31: Change 008: free hits are used in every match, with no setting. The note and the "All run, no boundary" switch are chosen before the ball, because a stored ball never changes.
 - 2026-12-30: Change 023: `loadCareer` gives the finished matches of a player, and the page filters them in memory (`filterKeys` in `lib/domain/career.ts`). The time of the first ball is kept with the figures (`at`). The three statistics changes are done.
 - 2026-12-30: Change 004: the career record is worked out from the finished matches each time and is never stored. Inside a Dexie transaction, await our own async functions through `inside` (`lib/db/schema.ts`), or a read can fail with "Transaction committed too early".

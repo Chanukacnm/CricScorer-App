@@ -24,7 +24,7 @@ const newView = (s: State) => ({
     return {
       bat: i.bat, closed: i.closed, crease: i.ev.length ? [i.st, i.ns, i.bw] : null,
       sum: [c.tot, c.wk, c.legal, c.pr, c.prb], ext: c.ext, order: i.ev.length ? c.order : null, fow: c.fow,
-      B: c.B.map((x) => [x.n, x.r, x.b, x.f, x.s, x.out && NAME[x.out.t], x.out && x.out.bw, i.ev.length ? x.in : null]),
+      B: c.B.map((x) => [x.n, x.r, x.b, x.f, x.s, x.out && NAME[x.out.t as Dismissal], x.out && x.out.bw, i.ev.length ? x.in : null]),
       W: c.W.map(({ id: _id, ...w }) => w),
       overs: [...c.overs, c.cur].map((o) => [o.r, o.br, o.w, o.bw, o.b.map(ball)]),
       log: c.log.map((l) => [l.ball, l.bwn, l.btn, l.outn, chipLabel(l.e), l.e.w ? null : desc(l.e)]),
