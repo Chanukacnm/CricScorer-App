@@ -2,7 +2,7 @@
 
 **Change:** 011-super-over
 **Started:** 2026-12-25
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-31
 
 ## Progress
 
@@ -14,6 +14,7 @@
 | Tasks | ✅ Done |  |
 | Build | - | - |
 | Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/21 |
 
 ## Task Progress
 
