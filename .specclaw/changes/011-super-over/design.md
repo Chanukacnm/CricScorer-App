@@ -38,3 +38,8 @@
 - New tests: wides, no balls, free hit and penalty runs in a super over; the career; a tied group match and the knockout; one save that starts and finishes a super over; players from outside the playing XI.
 - Left as it is: "Play super over" also shows when the next knockout match has started. Then the save is refused with the reason, like Undo.
 - **For 005** (security review): limit the number of events of a match when they are pulled, because there is no limit on super overs. The notes of change 010 also apply.
+
+## After the verify
+
+- PASS. 475 unit tests, 80 browser tests at each size. The check also played 2,910 random matches with 702 super overs, penalties, retirements and Undo against a separate scorer: they always agreed, and the figures of the match never changed after the tie.
+- The unit tests check the limits of 3 batters and 1 bowler for the side that bats first in the super over only. The random matches covered both sides.
