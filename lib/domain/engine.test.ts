@@ -262,6 +262,12 @@ describe('penalty runs (AC-15, AC-77)', () => {
     expect([g.state.result, g.inn.tot]).toEqual([null, 4]);
   });
 
+  it('that only level the scores do not end the match', () => {
+    const g = start({ overs: 1 });
+    play(g.add(penalty(g.state, 'bowling')), ball(5), ...dots.slice(1));
+    expect([g.state.result, g.inn.tot, g.state.inn[0].tot]).toEqual([null, 5, 5]);
+  });
+
   it('end the match when the runs that wait already pass the target', () => {
     const g = start({ overs: 1 });
     play(g.add(penalty(g.state, 'bowling')), ...dots);

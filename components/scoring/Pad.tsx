@@ -17,6 +17,8 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   // Without a stored toss the first event says who bats first, so it must stay.
   const canUndo = liveEvents(s.events).length > (m.cfg.first ? 0 : 1);
   const undoText = `Undo last ${UNDO[undoEvents(s.events)[0]?.kind] ?? 'choice'}`;
+  // On the screen that scores a ball, a plain Undo is the last ball or choice.
+  const undoShort = ['retire', 'penalty', 'innings_end'].includes(undoEvents(s.events)[0]?.kind) ? undoText : 'Undo';
   const undoButton = canUndo && <button onClick={pad.undo}>{undoText}</button>;
 
   if (m.result) {
@@ -55,6 +57,9 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
     );
   }
 
+  if (s.menu) return <MatchMenu s={s} pad={pad} />;
+  const more = <button onClick={() => pad.show({ menu: true })}>More</button>;
+
   if (inn.bw == null || s.pick) {
     return (
       <>
@@ -75,13 +80,12 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
             );
           })}
         </div>
-        <div className="tools">{undoButton}</div>
+        <div className="tools">{undoButton}{more}</div>
       </>
     );
   }
 
   if (s.wk) return <WicketPanel s={s} wk={s.wk} pad={pad} />;
-  if (s.menu) return <MatchMenu s={s} pad={pad} />;
 
   const byeMode = s.x === 'b' || s.x === 'lb', canBeFour = !s.x || s.x === 'nb';
   return (
@@ -105,12 +109,12 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
         <button className="out" onClick={pad.openWicket}>Wicket</button>
       </div>
       <div className="tools">
-        <button onClick={pad.undo} disabled={!canUndo}>Undo</button>
+        <button onClick={pad.undo} disabled={!canUndo}>{undoShort}</button>
         <button onClick={() => pad.act(swapStrike)}>Swap strike</button>
         <button disabled={c.cur.b.length > 0} title={c.cur.b.length ? 'Only before the first ball of an over' : undefined}
           onClick={() => pad.show({ pick: true })}>Change bowler</button>
         <button aria-pressed={canBeFour && s.allRun} disabled={!canBeFour} onClick={() => pad.show({ allRun: !s.allRun })}>All run, no boundary</button>
-        <button onClick={() => pad.show({ menu: true })}>More</button>
+        {more}
       </div>
       <NoteField note={s.note} pad={pad} />
     </>

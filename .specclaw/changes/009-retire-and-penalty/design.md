@@ -17,3 +17,13 @@ The shared design is in `002-match-scoring-v2/design.md`. The events `retire` an
 - **For 005:** the server gets these rules from the replay. `retire` with a batter who is not at the crease and an early `innings_end` are refused there.
 - **For 011:** in a super over, penalty runs to the bowling side need their own rule.
 - **New dependencies:** none.
+
+## After the review
+
+- **A match that ends without a ball can be saved** (security review). Penalty runs and retirements alone can end a match. Its time is then that of its first event.
+- **Undo on the scoring screen names a retirement, a penalty or an end of innings.** For a ball or a choice it stays "Undo".
+- **More is also on the bowler screen**, so a batter can retire between overs.
+- Long team names without a space break inside the buttons and the yellow line. The Retire batter button says what is missing.
+- New tests: the key `u` while the menu is open, a note is cleared when the innings ends, waiting penalty runs that only level the scores, and a match without a ball.
+- Left as it is: opening the menu does not move the focus, like the other panels. Penalty runs after the last ball of a match need Undo first. If a side wins with penalty runs before it faces a ball, and it is the only match of both teams, the net run rate is a dash. The time of a match without a ball is not the time of play, only of its first choice.
+- **For 005:** check each pulled event with `matchEventSchema` before it is stored, because the replay trusts the form of the payload.

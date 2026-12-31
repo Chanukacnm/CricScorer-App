@@ -107,6 +107,17 @@ describe('AC-15, AC-144: penalty and retirement at save', () => {
     expect(await match()).toEqual(['live', null]);
   });
 
+  it('saves a match that ends without a ball', async () => {
+    const teams = { A: { name: 'Reds', pl: ['Ann', 'Bob'] }, B: { name: 'Blues', pl: ['Cat', 'Dan'] } };
+    const id = await saveLegacyMatch(newMatch({ teams, overs: 1, first: 'A' }));
+    for (const make of [(m: StoredMatch['m']) => penalty(m, 'bowling'), (m: StoredMatch['m']) => retire(m, m.cfg.teams.A.xi[0].id, 'out')]) {
+      const s = (await loadMatch(id))!;
+      await saveAction(id, s.version, { add: toRows(id, s.events, make(s.m)) });
+    }
+    expect((await getDb().matches.get(id))?.status).toBe('completed');
+    expect((await getDb().meta.get(`figures:${id}`))?.value).toMatchObject({ at: (await loadMatch(id))!.events[0].createdAt });
+  });
+
   it('refuses a retirement of a player who is not in, and an early end of the innings', async () => {
     const { id, was } = await open();
     const before = await rows(), inn = was.m.inn[1], who = was.m.cfg.teams[inn.bat].xi.find((_, i) => i !== inn.st && i !== inn.ns)!.id;

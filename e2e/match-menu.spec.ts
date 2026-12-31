@@ -38,6 +38,7 @@ test('retire batters and End innings, with the network off (AC-14, AC-40, AC-76,
   await press(page, 'More');
   expect(await fits(page)).toBe(true);
   await page.keyboard.press('4');
+  await page.keyboard.press('u');
   await expect(score(page)).toContainText('2/0');
   await press(page, 'Back to scoring');
 
@@ -89,6 +90,7 @@ test('penalty runs for each side, in both innings (AC-15, AC-77, AC-145)', async
   await expect(page.getByLabel('Note for this ball (optional)')).toHaveValue('Ball hit the helmet');
   await expect(page.getByRole('button', { name: 'Wide' })).toHaveAttribute('aria-pressed', 'true');
   await press(page, 'Wide');
+  await expect(page.getByRole('button', { name: 'Undo last penalty' })).toBeVisible();
   await penalty(page, 'Team 2');
   await expect(page.locator('.chase')).toHaveText('Team 2 will start with 5 penalty runs');
   expect(await fits(page)).toBe(true);
@@ -98,12 +100,16 @@ test('penalty runs for each side, in both innings (AC-15, AC-77, AC-145)', async
   await tab(page, 'Overs');
   await expect(page.getByText('5 penalty runs are in the total, but in no over.')).toBeVisible();
   await tab(page, 'Live');
+  await page.getByLabel('Note for this ball (optional)').fill('Not used');
   await retire(page, BAT[0], 'Retired out'); // two players: all out for 6
 
   await expect(score(page)).toContainText('5/0');
   await expect(page.locator('.chase')).toContainText('Need 2 runs from 6 balls · target 7');
-  for (const name of [BOWL[0], BOWL[1], BAT[0]]) await next(page, name);
+  for (const name of [BOWL[0], BOWL[1]]) await next(page, name);
+  // The menu is there between overs too. The innings ended, so the note is gone.
   await penalty(page, 'Team 1');
+  await next(page, BAT[0]);
+  await expect(page.getByLabel('Note for this ball (optional)')).toHaveValue('');
   await expect(page.locator('.chase')).toContainText('target 12');
   await run(page, 2);
   await penalty(page, 'Team 2');

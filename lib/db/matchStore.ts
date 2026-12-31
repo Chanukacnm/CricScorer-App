@@ -2,7 +2,7 @@
 
 import Dexie from 'dexie';
 import { refuseWicket, undoEvents } from '../domain/actions';
-import { battingFirst, MatchDataError, replay, type Side, type State } from '../domain/engine';
+import { battingFirst, liveEvents, MatchDataError, replay, type Side, type State } from '../domain/engine';
 import { playerFigures, type PlayerFigures } from '../domain/leaders';
 import { inningsScores, type InningsScore } from '../domain/standings';
 import type { EventDraft, Match, MatchEvent, MatchResult, Player, Team } from '../domain/types';
@@ -44,12 +44,12 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
 export const FIGURES_VERSION = 4;
 /**
  * Figures of a finished match, kept on this device only: a big league has too many balls to read each time.
- * `at` is the time of its first ball that was not undone.
+ * `at` is the time of its first ball that was not undone. A match can end with penalty runs and retirements only: then its first event.
  */
 export interface Figures { v: number; rev: number; result: MatchResult; innings: InningsScore[]; players: PlayerFigures; at: string }
 export function figuresOf(s: State, events: MatchEvent[]) {
-  const first = events.find((e) => e.kind === 'ball' && e.deletedAt === null);
-  if (!first) throw new MatchDataError(s.cfg.id, null, 'is finished but has no ball');
+  const live = liveEvents(events), first = live.find((e) => e.kind === 'ball') ?? live.at(0);
+  if (!first) throw new MatchDataError(s.cfg.id, null, 'is finished but has no events');
   return { innings: inningsScores(s), players: playerFigures(s), at: first.createdAt };
 }
 export const figuresKey = (matchId: string) => `figures:${matchId}`;

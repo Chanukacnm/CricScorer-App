@@ -13,6 +13,7 @@ export default function MatchMenu({ s, pad }: { s: UI; pad: Actions }) {
     <>
       <h2>More</h2>
       <h3>Retire batter</h3>
+      <p className="lbl" id="retire-need">Choose who retires, and how.</p>
       <div className="opts" role="group" aria-label="Who retires">
         {[inn.st!, inn.ns!].map((i) => (
           <button key={i} aria-pressed={who === B[i].id} onClick={() => setWho(B[i].id)}>
@@ -26,7 +27,8 @@ export default function MatchMenu({ s, pad }: { s: UI; pad: Actions }) {
         ))}
       </div>
       <div className="tools">
-        <button className="btn red" disabled={!who || !how} onClick={() => pad.act((n) => retire(n, who!, how!))}>Retire batter</button>
+        <button className="btn red" disabled={!who || !how} aria-describedby={!who || !how ? 'retire-need' : undefined}
+          onClick={() => pad.act((n) => retire(n, who!, how!))}>Retire batter</button>
       </div>
       <h3 className="mt">5 penalty runs</h3>
       <p className="lbl">Tap the team that gets the runs.</p>
