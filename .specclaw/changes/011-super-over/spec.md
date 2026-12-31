@@ -10,9 +10,9 @@ Offer a super over when a match is tied, and another one if that is tied too. Pa
 
 ## Approach
 
-Innings 3 and 4 are the first super over, 5 and 6 the next. `super_over_start` opens them and sets the match back to live. The same replay code is used with its own limits (6 balls, 2 wickets). Players from an earlier super over are not blocked; the scorer decides. Design and decisions: `002-match-scoring-v2/design.md`.
+Innings 3 and 4 are the first super over, 5 and 6 the next. `super_over_start` opens them and sets the match back to live. The same replay code is used with its own limits (6 balls, 2 wickets, 3 batters, 1 bowler). Players from an earlier super over are not blocked; the scorer decides. Design and decisions: `002-match-scoring-v2/design.md`.
 
-Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `components/scoring/Pad.tsx`, `components/scoring/Board.tsx`, `components/scoring/Scorecard.tsx`, `components/scoring/OversView.tsx`, `e2e/super-over.spec.ts`
+Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `components/scoring/Pad.tsx`, `components/scoring/Board.tsx`, `components/scoring/Scorecard.tsx`, `components/scoring/OversView.tsx`, `components/scoring/MatchMenu.tsx`, `lib/domain/standings.ts`, `lib/domain/leaders.ts`, `lib/db/matchStore.ts`, their tests, `lib/db/pointsTable.test.ts`, `lib/db/knockout.test.ts`, `lib/db/career.test.ts`, `e2e/super-over.spec.ts`
 
 ## Requirements
 
@@ -36,6 +36,9 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 - [ ] **AC-80** The side that batted second bats first in the super over. A super over innings ends after 6 legal balls, 2 wickets, or when the target is passed (unit).
 - [ ] **AC-81** Super over runs, balls and wickets are shown apart and do not change the figures of the main innings (unit + e2e).
 - [ ] **AC-82** Undo works back across the start of a super over, and brings the tie back (unit + e2e).
+- [ ] **AC-150** The points table counts the winner of the super over as the winner of the match. The net run rate, the leaders and the career use the main innings only (unit).
+- [ ] **AC-151** In a knockout the winner of the super over goes through without a question. A super over is refused after the next match has started (unit).
+- [ ] **AC-152** A super over cannot be stopped or reduced; Undo brings the tie back. Penalty runs in a super over count in it only (unit).
 
 **In every change**
 - [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
@@ -49,3 +52,6 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 ## Edge Cases
 - Undo across a super over start.
 - The scorer does not want a super over: the match stays a tie.
+- The scorer chose who goes through after the tie, and then starts a super over: the choice is gone, and the super over decides.
+- A side with 2 players: 1 wicket ends its super over innings.
+- A batter retires hurt in a super over: a third batter comes in, never a fourth.
