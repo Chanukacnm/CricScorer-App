@@ -10,9 +10,9 @@ Add a match menu with Retire batter and Penalty runs, and the engine rules for b
 
 ## Approach
 
-The event kinds `retire` and `penalty` already exist in the schema. One new kind, `innings_end` with an empty payload, is added for the case where only retired hurt batters are left. The database version does not change, because event payloads have no index. The actions are in a new `MatchMenu.tsx`, opened by a More button on the pad. Design and decisions: `002-match-scoring-v2/design.md`.
+The event kinds `retire` and `penalty` already exist in the schema. One new kind, `innings_end` with an empty payload, is added for the case where only retired hurt batters are left. The database version does not change, because event payloads have no index. The actions are in a new `MatchMenu.tsx`, opened by a More button on the pad. Design and decisions: `design.md`.
 
-Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `lib/domain/schemas.ts`, `components/scoring/MatchMenu.tsx`, `components/scoring/Pad.tsx`, `components/scoring/Scorecard.tsx`, `app/globals.css`, `e2e/match-menu.spec.ts`
+Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.ts`, `lib/domain/actions.test.ts`, `lib/domain/schemas.ts`, `lib/domain/standings.ts`, `lib/domain/standings.test.ts`, `lib/domain/leaders.test.ts`, `lib/db/matchStore.test.ts`, `components/scoring/{MatchMenu,Pad,Scorer,Board,Side,Scorecard,OversView}.tsx`, `e2e/match-menu.spec.ts`
 
 ## Requirements
 
@@ -39,6 +39,9 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 - [ ] **AC-14, 15 (menu part)** Retire batter and Penalty runs work from the match menu, show on the scorecard, and can be undone (e2e).
 - [ ] **AC-76** When a batter is needed and only retired hurt batters are left, the scorer can bring one back or choose End innings. When nobody at all is left, the innings ends by itself (unit).
 - [ ] **AC-77** Penalty runs to the bowling side go to that side's innings: they start its next innings, or raise the target when it has already batted. Penalty runs that reach the target end the match (unit).
+- [ ] **AC-143** A retired out batter counts as out in the figures, with no wicket for a bowler; a retired hurt batter is not out. An innings closed with End innings counts its full overs in the net run rate (unit).
+- [ ] **AC-144** The replay refuses a retirement of a player who is not at the crease, a retired out batter who comes back, and an End innings while another batter can come in (unit).
+- [ ] **AC-145** Undo names what it removes. While the menu is open, the number keys do not score (e2e).
 
 **In every change**
 - [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
