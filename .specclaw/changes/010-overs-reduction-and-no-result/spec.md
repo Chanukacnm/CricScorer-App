@@ -2,7 +2,7 @@
 
 **Change:** 010-overs-reduction-and-no-result
 **Created:** 2026-12-25
-**Status:** 🟡 Draft
+**Status:** ✅ Verified
 
 ## Overview
 
@@ -33,24 +33,24 @@ Files: `lib/domain/engine.ts`, `lib/domain/engine.test.ts`, `lib/domain/actions.
 
 ## Acceptance Criteria
 
-- [ ] **AC-18** Reducing the 2nd innings to 8 overs with revised target 70 ends the match at 70 or at 8 overs and shows the revised-target line (unit).
-- [ ] **AC-20** No result with reason shows on the result line (unit + e2e). The tournament count is in 003.
-- [ ] **AC-78** New overs must be less than now and not less than the overs already started in that innings. In the 2nd innings the scorer must choose "Keep target" or type a new one; nothing is assumed (unit + e2e).
-- [ ] **AC-79** After a reduction the bowler quota, balls left, required rate and result all use the new overs and target. Undo brings the old ones back (unit).
-- [ ] **AC-146** A stopped match counts as no result in the points table and is left out of the net run rate. The runs and wickets of its players count in the leaders and the career. A match without a ball is not a match in the career (unit).
-- [ ] **AC-147** After a no result or an abandoned match in a knockout the scorer chooses who goes through, and can choose again until the next match starts (unit + e2e).
-- [ ] **AC-148** When the overs of the 2nd innings are reduced there, the side that batted first counts the target less 1 over the overs of the other side in the net run rate (unit).
-- [ ] **AC-149** The menu is there between the innings and before the opening batters, and a match without a ball can be ended (e2e).
+- [x] **AC-18** Reducing the 2nd innings to 8 overs with revised target 70 ends the match at 70 or at 8 overs and shows the revised-target line (unit).
+- [x] **AC-20** No result with reason shows on the result line (unit + e2e). The tournament count is in 003.
+- [x] **AC-78** New overs must be less than now and not less than the overs already started in that innings. In the 2nd innings the scorer must choose "Keep target" or type a new one; nothing is assumed (unit + e2e).
+- [x] **AC-79** After a reduction the bowler quota, balls left, required rate and result all use the new overs and target. Undo brings the old ones back (unit).
+- [x] **AC-146** A stopped match counts as no result in the points table and is left out of the net run rate. The runs and wickets of its players count in the leaders and the career. A match without a ball is not a match in the career (unit).
+- [x] **AC-147** After a no result or an abandoned match in a knockout the scorer chooses who goes through, and can choose again until the next match starts (unit + e2e).
+- [x] **AC-148** When the overs of the 2nd innings are reduced there, the side that batted first counts the target less 1 over the overs of the other side in the net run rate (unit).
+- [x] **AC-149** The menu is there between the innings and before the opening batters, and a match without a ball can be ended (e2e).
 
 **In every change**
-- [ ] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
-- [ ] **AC-41** `npm test`, `npm run typecheck` and `npm run build` pass; Playwright e2e passes on Chromium at 375 px and 1280 px.
-- [ ] **AC-58 (SR-16)** A grep check finds no `dangerouslySetInnerHTML` in `app/`, `components/` or `lib/`; a team named `<img src=x onerror=alert(1)>` renders as text (e2e).
-- [ ] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
+- [x] **AC-40** With the network off after one online visit, every route opens and a full match can be created, scored and viewed (Playwright offline test), including after closing and reopening the browser context.
+- [x] **AC-41** `npm test`, `npm run typecheck` and `npm run build` pass; Playwright e2e passes on Chromium at 375 px and 1280 px.
+- [x] **AC-58 (SR-16)** A grep check finds no `dangerouslySetInnerHTML` in `app/`, `components/` or `lib/`; a team named `<img src=x onerror=alert(1)>` renders as text (e2e).
+- [x] **AC-62 (SR-20)** Every new dependency is listed with a reason in `design.md`; `package-lock.json` is committed; `.env*` is git-ignored; a check finds no key-shaped strings under `.specclaw/changes/`.
 
 **Security**
-- [ ] **AC-92 (SR-25)** A `reduce` event is refused at save unless it names the current innings (1 or 2), lowers the overs without going below the overs already started, and carries a revised target only in the 2nd innings, as an integer from 1 up to a fixed maximum set in the schema (today it has none), proven by unit tests.
-- [ ] **AC-93 (SR-26)** A no result or abandoned event with a `winner` is refused (today the schema allows one), and after such an event no further scoring event is accepted until it is undone, proven by unit tests.
+- [x] **AC-92 (SR-25)** A `reduce` event is refused at save unless it names the current innings (1 or 2), lowers the overs without going below the overs already started, and carries a revised target only in the 2nd innings, as an integer from 1 up to a fixed maximum set in the schema (today it has none), proven by unit tests.
+- [x] **AC-93 (SR-26)** A no result or abandoned event with a `winner` is refused (today the schema allows one), and after such an event no further scoring event is accepted until it is undone, proven by unit tests.
 
 ## Edge Cases
 - Undo after overs reduction.

@@ -61,6 +61,7 @@ test('fewer overs in both innings, a new target and a no result, with the networ
   await reduce.click();
   await expect(page.locator('.board')).toContainText('Target revised to 5 from 1 over');
   await expect(page.locator('.chase')).toHaveText('Need 5 runs from 6 balls · target 5');
+  await expect(page.locator('.pill').filter({ hasText: 'RRR' })).toHaveText(/RRR\s*5\.00/);
   await page.getByRole('tab', { name: 'Scorecard' }).click();
   await expect(page.getByText('Reduced to 2 overs')).toBeVisible();
   await expect(page.locator('.inn').getByText('Target revised to 5 from 1 over')).toBeVisible();

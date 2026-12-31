@@ -25,3 +25,11 @@ The shared design is in `002-match-scoring-v2/design.md`. The events `reduce` an
 - New tests: refused reductions and stops at save, the leaders and the net run rate with a stopped match, the lock of a stopped group match, "Keep target" in the browser.
 - Left as it is: a match that stopped before its first ball counts in the points table, but the leaders say that they start after the first finished match, because nobody has figures. A new quota can leave no bowler who may bowl, if a side has few bowlers; then the scorer can undo.
 - **For 005** (security review): the replay trusts the form of the payload (`result_override`, `revisedTarget`). Each pulled event needs `matchEventSchema` and then a replay before anything is stored. Status, result and `through` of a pulled match row must be checked against its events, and the server decides who may set `through`.
+
+## After the verify
+
+- PASS. 458 unit tests, 78 browser tests at each size. The check also played 2119 random matches with reductions, stops, penalties and Undo against a separate scorer: they always agreed.
+- The check found no test of the required run rate after a reduction. It is now in the browser test.
+- The match header and the match card still show the overs from the match setup. The board shows the reduced overs.
+- "Reduce overs" and "End match" do not say why they are off while a choice is missing.
+- A match that stopped after only a retirement, without a ball, counts for the leaders but not for the career.
