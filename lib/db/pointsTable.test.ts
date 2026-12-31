@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, newCup, play, run, undo } from './__tests__/kit';
+import { act, newCup, play, run, start, undo } from './__tests__/kit';
+import { stopMatch } from '../domain/actions';
 import { FIGURES_VERSION, type Figures } from './matchStore';
 import { loadPointsTable } from './pointsTable';
 import { archive, get, listMatches, update } from './repo';
@@ -65,11 +66,30 @@ describe('the points table from the stored balls', () => {
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 1, groups: [[{ teamId: ants, ...row, level: false }, { teamId: bees, ...row, level: true }, { p: 0, level: false }]] });
   });
 
-  it.each(['completed', 'abandoned'] as const)('a stored no result with status %s counts as NR without its balls (AC-20)', async (status) => {
-    const l = await league(), id = (await listMatches({ tournamentId: l.cup }))[0].id;
-    await update('matches', id, { status, result: { kind: 'no_result', reason: 'Rain' } });
-    const table = (await loadPointsTable(l.cup))!;
-    expect('groups' in table && table.groups[0].map((r) => [r.p, r.nr, r.pts, r.nrr])).toEqual([[1, 1, 1, null], [1, 1, 1, null], [0, 0, 0, null]]);
+  it.each(['no_result', 'abandoned'] as const)('a match that ends as %s counts as NR, also when its figures are lost, and Undo takes it out (AC-20, AC-146)', async (kind) => {
+    const l = await league(), [ants, bees] = l.teams, id = await start(l, ants, bees);
+    await act(id, (s) => stopMatch(s, kind, 'Rain'));
+    expect(await get('matches', id)).toMatchObject({ status: 'abandoned', result: { kind, reason: 'Rain' } });
+    for (const lost of [false, true]) {
+      if (lost) await getDb().meta.clear();
+      const table = (await loadPointsTable(l.cup))!;
+      expect('groups' in table && table.groups[0].map((r) => [r.p, r.nr, r.pts, r.nrr])).toEqual([[1, 1, 1, null], [1, 1, 1, null], [0, 0, 0, null]]);
+    }
+    await undo(id);
+    expect(await get('matches', id)).toMatchObject({ status: 'live', result: null });
+    expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 0 });
+  });
+
+  it('the runs of a stopped match are left out of the net run rate (AC-146)', async () => {
+    const l = await league(), [ants, bees, cats] = l.teams;
+    await play(l, ants, cats);
+    const before = (await loadPointsTable(l.cup))!, id = await play(l, ants, bees);
+    await undo(id);
+    await act(id, (s) => stopMatch(s, 'no_result', 'Rain'));
+    const after = (await loadPointsTable(l.cup))!;
+    if (!('groups' in before && 'groups' in after)) throw new Error('broken');
+    const nrr = (t: typeof before) => new Map(t.groups[0].map((r) => [r.teamId, r.nrr]));
+    expect(nrr(after)).toEqual(nrr(before));
   });
 
   it('SR-31 (AC-114): names a finished match that cannot be counted, and gives no table', async () => {
@@ -94,6 +114,8 @@ describe('the points table from the stored balls', () => {
     await refused('not in the tournament');
     await db.matches.put({ ...good, result: { kind: 'walk_over', winner: bees, reason: 'Late' } });
     await refused("has balls, but its result is 'walk_over'");
+    await db.matches.put({ ...good, status: 'abandoned', result: { kind: 'no_result', reason: 'Rain' } });
+    await refused('not the result of its balls');
     expect(await loadPointsTable(l.cup)).toMatchObject({ finished: 2 });
     await db.meta.clear();
     const [, ball] = (await db.matchEvents.where('matchId').equals(id).toArray()).filter((e) => e.kind === 'ball');

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, matchOf, newCup, play, run, start, undo } from './__tests__/kit';
+import { stopMatch } from '../domain/actions';
 import { makeKnockout, setGroup } from './groups';
 import { chooseWinner, makeDraw } from './knockout';
 import { loadLeaders } from './leaders';
@@ -32,6 +33,9 @@ describe('the leaders from the stored balls (AC-133)', () => {
     expect(await list(l.cup, 'best')).toEqual(['1 Bees One 1/6 (0.2 ov)']);
     await undo(id);
     expect(await loadLeaders(l.cup)).toMatchObject({ finished: 0, lists: { runs: { rows: [] } } });
+    await act(id, (s) => stopMatch(s, 'no_result', 'Rain')); // AC-146: Bees One 6 not out
+    expect(await list(l.cup, 'runs')).toEqual(['1 Bees One 6 (1 ball)', '2 Asha 6 (2 balls)']);
+    await undo(id);
     await act(id, run(0, true)); // a tie: Bees One 6 and out
     expect(await list(l.cup, 'runs')).toEqual(['1 Asha 6 (2 balls)', '1 Bees One 6 (2 balls)']);
     await archive('tournaments', l.cup);

@@ -75,6 +75,12 @@ describe('AC-132: the figures of a match are those of its scorecard', () => {
     expect(all.bowl.map((x) => [x.w, x.r])).toEqual([[0, 2]]);
   });
 
+  it('an innings without a ball gives no figures (AC-146)', () => {
+    const g = new Game(setup());
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2)));
+    expect(playerFigures(g.state)).toEqual({ bat: [], bowl: [], field: [] });
+  });
+
   it('extras and run outs', () => {
     const g = new Game(setup({ overs: 1 }));
     g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));

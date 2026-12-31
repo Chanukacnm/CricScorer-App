@@ -21,7 +21,8 @@ export type CountedMatch = FinishedMatch & { players: PlayerFigures; at: string 
 
 /** Any later change of the match, such as Undo, gives it a new rev. Then its balls are replayed. */
 const isCurrent = (f: Figures | undefined, m: Match, result: MatchResult) => f?.v === FIGURES_VERSION && f.rev === m.rev && sameResult(f.result, result);
-export const isPlayed = (r: MatchResult | null) => r?.kind === 'win' || r?.kind === 'tie';
+/** The match has a scorecard. It can be one that stopped early, also before its first ball. */
+const hasScore = (r: MatchResult | null) => r !== null && r.kind !== 'walk_over';
 
 async function replayed(match: Match, result: MatchResult) {
   const events = await inside(readEvents(match.id)), s = await inside(readState(match, events));
@@ -35,13 +36,13 @@ const savedFigures = async (matches: Match[]) =>
 
 /** Stores the figures of finished matches that have none, or old ones, once. Replaying a big league at each visit takes seconds. */
 export async function keepFigures(filter: MatchFilter): Promise<void> {
-  const db = getDb(), matches = (await listMatches(filter)).filter((m) => isPlayed(m.result));
+  const db = getDb(), matches = (await listMatches(filter)).filter((m) => hasScore(m.result));
   const saved = await savedFigures(matches);
   for (const { id } of matches.filter((m, i) => !isCurrent(saved[i], m, m.result!))) {
     // One short transaction for each match, so that scoring in another tab does not wait.
     await db.transaction('rw', [db.matches, db.matchEvents, db.teams, db.players, db.meta], async () => {
       const m = await db.matches.get(id);
-      if (!m?.result || !isPlayed(m.result)) return;
+      if (!m?.result || !hasScore(m.result)) return;
       await db.meta.put({ key: figuresKey(id), value: { v: FIGURES_VERSION, rev: m.rev, result: m.result, ...(await inside(replayed(m, m.result))) } satisfies Figures });
     }).catch((e) => { if (!(e instanceof MatchDataError)) throw e; }); // the tables name a broken match
   }
@@ -50,7 +51,7 @@ export async function keepFigures(filter: MatchFilter): Promise<void> {
 async function finishedMatch(match: Match, saved: Figures | undefined): Promise<CountedMatch> {
   const { teamA, teamB, result } = match;
   if (!result) throw new MatchDataError(match.id, null, 'is finished but has no result');
-  if (!isPlayed(result)) {
+  if (!hasScore(result)) {
     if (liveEvents(await readEvents(match.id)).some((e) => e.kind === 'ball')) throw new MatchDataError(match.id, null, `has balls, but its result is '${result.kind}'`);
     return { teamA, teamB, result, innings: [], players: { bat: [], bowl: [], field: [] }, at: null };
   }

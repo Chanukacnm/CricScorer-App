@@ -1,4 +1,4 @@
-import { allExtras, calc, dismissal, ovs, rate, resultText, tossText, type State } from '@/lib/domain/engine';
+import { allExtras, calc, dismissal, ovs, rate, reducedText, resultText, tossText, type State } from '@/lib/domain/engine';
 
 const BAT_COLS = ['Batter', 'Dismissal', 'R', 'B', '4s', '6s', 'SR'];
 
@@ -13,7 +13,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
         <span className="note" role="status">{copyMsg}</span>
       </div>
       {m.inn.map((inn, k) => {
-        const c = calc(m, k), ex = c.ext;
+        const c = calc(m, k), ex = c.ext, reduced = reducedText(m, k);
         const dnb = c.B.filter(b => !b.in).map(b => b.n);
         const bowlers = c.W.filter(w => w.bl || w.r);
         return (
@@ -22,6 +22,7 @@ export default function Scorecard({ m, onCopy, copyMsg }: { m: State; onCopy: ()
               <h2>{T[inn.bat].name}</h2>
               <span className="num">{c.tot}/{c.wk} <span className="note">({ovs(c.legal)} ov)</span></span>
             </div>
+            {reduced && <p className="note">{reduced}</p>}
             <div className="scroll">
               <table className="stack">
                 <thead><tr>{BAT_COLS.map(h => <th key={h} className={h === 'Dismissal' ? 'd' : ''}>{h}</th>)}</tr></thead>

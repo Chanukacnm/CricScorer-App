@@ -51,6 +51,7 @@ describe('the bracket (AC-24, AC-28)', () => {
     expect(final(tie)).toBeNull();
     expect(final({ ...tie, through: 't2' })).toBe('t2');
     expect(final({ kind: 'no_result', reason: 'Rain' })).toBeNull();
+    expect(final({ kind: 'abandoned', reason: 'Rain', through: 't2' })).toBe('t2');
   });
 
   it('a match that has not started may have old teams, all else that does not fit is an error', () => {

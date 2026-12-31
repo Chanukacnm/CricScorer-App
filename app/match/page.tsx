@@ -8,6 +8,7 @@ import { StorageUnavailableError } from '@/lib/db/schema';
 import { loadMatch } from '@/lib/db/matchStore';
 import { get } from '@/lib/db/repo';
 import { loadTournament } from '@/lib/db/tournaments';
+import { goesThrough } from '@/lib/domain/bracket';
 import Scorer from '@/components/scoring/Scorer';
 import Wizard from '@/components/match-setup/Wizard';
 
@@ -56,7 +57,7 @@ function MatchView({ id }: { id: string }) {
       {cupId && (
         <p className="wrap cuplink">
           <Link href={`/tournament?id=${cupId}`}>← Tournament</Link>
-          {row?.stage === 'knockout' && row.result?.kind === 'tie' && !row.result.through && ' · Choose there who goes through.'}
+          {row?.stage === 'knockout' && row.result && goesThrough(row.result) === null && ' · Choose there who goes through.'}
         </p>
       )}
       <Scorer key={id} matchId={id} stored={data.stored} />

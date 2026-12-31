@@ -1,5 +1,5 @@
 // The matches of a knockout: the draw, and the winners who move on.
-import { bracket, sameTeams } from '../domain/bracket';
+import { bracket, isOpen, sameTeams } from '../domain/bracket';
 import type { Match } from '../domain/types';
 import { get, listMatches, RecordNotFoundError, update } from './repo';
 import { getDb } from './schema';
@@ -90,7 +90,7 @@ export async function swapTeams(id: string, seen: string[], one: string, two: st
   });
 }
 
-/** The scorer sends a team through: by walk-over before the start, or after a tie. Null takes that back. */
+/** The scorer sends a team through: by walk-over before the start, or after a tie or a no result. Null takes that back. */
 export async function chooseWinner(matchId: string, teamId: string | null): Promise<void> {
   await getDb().transaction('rw', tables(), async () => {
     const match = await get('matches', matchId);
@@ -98,9 +98,9 @@ export async function chooseWinner(matchId: string, teamId: string | null): Prom
     if (teamId !== null && teamId !== match.teamA && teamId !== match.teamB) throw new TournamentRuleError('Choose one of the two teams of the match.');
     await assertCanChange(match);
     const { result } = match;
-    if (result?.kind === 'tie') {
-      const { through: _, ...tie } = result;
-      await update('matches', matchId, { result: teamId === null ? tie : { ...tie, through: teamId } });
+    if (result && isOpen(result) && !('winner' in result)) {
+      const { through: _, ...open } = result;
+      await update('matches', matchId, { result: teamId === null ? open : { ...open, through: teamId } });
     } else if (result?.kind === 'walk_over' && teamId === null) await update('matches', matchId, { status: 'scheduled', result: null });
     else if (match.status === 'scheduled' && teamId !== null) {
       await assertReady(match);

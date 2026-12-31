@@ -7,7 +7,7 @@ import type { Actions, UI } from './Scorer';
 import WicketPanel from './WicketPanel';
 
 /** What Undo removes, for its button. */
-const UNDO: Partial<Record<string, string>> = { ball: 'ball', retire: 'retirement', penalty: 'penalty', innings_end: 'end of innings' };
+const UNDO: Partial<Record<string, string>> = { ball: 'ball', retire: 'retirement', penalty: 'penalty', innings_end: 'end of innings', reduce: 'change of overs', result_override: 'end of match' };
 
 interface Props { s: UI; pad: Actions; onCopy: () => void; copyMsg: string }
 
@@ -18,7 +18,7 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
   const canUndo = liveEvents(s.events).length > (m.cfg.first ? 0 : 1);
   const undoText = `Undo last ${UNDO[undoEvents(s.events)[0]?.kind] ?? 'choice'}`;
   // On the screen that scores a ball, a plain Undo is the last ball or choice.
-  const undoShort = ['retire', 'penalty', 'innings_end'].includes(undoEvents(s.events)[0]?.kind) ? undoText : 'Undo';
+  const undoShort = ['retire', 'penalty', 'innings_end', 'reduce'].includes(undoEvents(s.events)[0]?.kind) ? undoText : 'Undo';
   const undoButton = canUndo && <button onClick={pad.undo}>{undoText}</button>;
 
   if (m.result) {
@@ -36,6 +36,10 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
     );
   }
 
+  if (s.menu) return <MatchMenu s={s} pad={pad} />;
+  // Without a stored toss the first batter must come before anything else.
+  const more = (m.cfg.first || liveEvents(s.events).length > 0) && <button onClick={() => pad.show({ menu: true })}>More</button>;
+
   if (inn.st == null || inn.ns == null) {
     // A retirement after the last ball, else the last wicket.
     const left = inn.marks.findLast(x => x.k !== 'pen' && x.at === inn.ev.length), lastOut = c.fow.at(-1);
@@ -52,13 +56,11 @@ export default function Pad({ s, pad, onCopy, copyMsg }: Props) {
         <div className="tools">
           {undoButton}
           {onlyHurt && <button onClick={() => pad.act(endInnings)}>End innings</button>}
+          {more}
         </div>
       </>
     );
   }
-
-  if (s.menu) return <MatchMenu s={s} pad={pad} />;
-  const more = <button onClick={() => pad.show({ menu: true })}>More</button>;
 
   if (inn.bw == null || s.pick) {
     return (

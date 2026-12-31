@@ -2,7 +2,7 @@
 
 **Change:** 010-overs-reduction-and-no-result
 **Started:** 2026-12-25
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-31
 
 ## Progress
 
@@ -13,7 +13,8 @@
 | Design | - | - |
 | Tasks | ✅ Done |  |
 | Build | - | - |
-| Verify | - | - |
+| Verify | ✅ Passed | PASS |
+| PR | ✅ Raised | https://github.com/Chanukacnm/CricScorer-App/pull/20 |
 
 ## Task Progress
 

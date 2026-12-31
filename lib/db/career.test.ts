@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bringIn, playBall, setBowler } from '../domain/actions';
+import { bringIn, playBall, setBowler, stopMatch } from '../domain/actions';
 import { act, matchOf, newCup, play, run, start, undo } from './__tests__/kit';
 import { career, filterKeys, lastInnings } from '../domain/career';
 import { loadCareer } from './career';
@@ -64,6 +64,24 @@ describe('the career from the stored balls (AC-138)', () => {
     expect(await record(a2)).toEqual([2, '2 inn 0 runs avg –', 'no bowling', '1 c']);
     expect(await record(a1)).toEqual([2, '2 inn 10 runs avg 10.00', '0.3 ov 1/0', '0 c']);
     expect(career(extra, (await good(extra)).matches)).toMatchObject({ matches: 1, parts: [{ rows: [] }, { rows: [] }, { rows: [['Catches', '0'], ['Run outs', '0'], ['Stumpings', '0']] }] });
+  });
+
+  it('counts the figures of a match that stopped, but not a match without a ball (AC-146)', async () => {
+    const l = await league(), [ants, bees, cats] = l.teams, [one, two] = l.players.get(ants)!, [bee] = l.players.get(bees)!;
+    const id = await start(l, ants, bees);
+    for (const p of [one, two]) await act(id, (s) => bringIn(s, p));
+    await act(id, (s) => setBowler(s, bee));
+    await act(id, run(4));
+    await act(id, (s) => stopMatch(s, 'no_result', 'Rain'));
+    const none = await start(l, ants, cats);
+    for (const p of [one, two]) await act(none, (s) => bringIn(s, p));
+    await act(none, (s) => stopMatch(s, 'abandoned', 'Rain'));
+    for (const lost of [false, true]) {
+      if (lost) await getDb().meta.clear();
+      expect(await record(one)).toEqual([1, '1 inn 4 runs avg –', 'no bowling', '0 c']);
+      const [played, , bowling] = await record(bee);
+      expect([played, bowling]).toEqual([1, '0.1 ov 0/4']);
+    }
   });
 
   it('a walk-over is not a match played', async () => {

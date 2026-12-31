@@ -41,7 +41,7 @@ export function markUndone(events: MatchEvent[]): MatchEvent[] {
 }
 
 /** Add 1 when figuresOf() would give other numbers for an old match: then its balls are replayed. */
-export const FIGURES_VERSION = 4;
+export const FIGURES_VERSION = 5;
 /**
  * Figures of a finished match, kept on this device only: a big league has too many balls to read each time.
  * `at` is the time of its first ball that was not undone. A match can end with penalty runs and retirements only: then its first event.
@@ -164,9 +164,9 @@ export async function saveAction(matchId: string, version: number, change: Chang
       const added = after.slice(before.length).filter((e) => e.kind === 'ball'), balls = state.inn.flatMap((i) => i.ev).slice(-added.length);
       added.forEach((e, i) => refuseWicket(e.payload, balls[i].free));
     }
-    const status = result ? 'completed' : 'live';
+    const status = !result ? 'live' : result.kind === 'no_result' || result.kind === 'abandoned' ? 'abandoned' : 'completed';
     if (match.status !== status) {
-      if (match.status === 'completed') await inside(assertCanChange(match));
+      if (match.status !== 'live') await inside(assertCanChange(match));
       const { rev } = await inside(update('matches', matchId, { status, result }));
       if (result) await db.meta.put({ key: figuresKey(matchId), value: { v: FIGURES_VERSION, rev, result, ...figuresOf(state, after) } satisfies Figures });
       if (match.tournamentId && match.stage === 'knockout') await inside(fillBracket(match.tournamentId));

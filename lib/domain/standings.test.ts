@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { a, b, Game, setup, uuid } from './__tests__/kit';
-import { bringIn, endInnings, playBall, retire, setBowler } from './actions';
-import { nrrText, oversBalls, standings, type FinishedMatch, type InningsScore } from './standings';
+import { bringIn, endInnings, playBall, reduceOvers, retire, setBowler } from './actions';
+import { inningsScores, nrrText, oversBalls, standings, type FinishedMatch, type InningsScore } from './standings';
 import type { MatchResult } from './types';
 
 const rules = { pointsWin: 2, pointsTie: 1, pointsNr: 1 };
@@ -77,6 +77,17 @@ describe('AC-26: balls that count, from the engine', () => {
       }
       expect([g.state.inn[0].closed, g.state.inn[0].legal, oversBalls(g.state, 0)]).toEqual([true, balls, 120]);
     }
+  });
+
+  it('after a cut of the 2nd innings the first side counts the target less 1, over the overs of the other side (AC-148)', () => {
+    const g = new Game(setup({ overs: 2 }, 2));
+    g.add(bringIn(g.state, a(1))).add(bringIn(g.state, a(2))).add(setBowler(g.state, b(1)));
+    out(one(g, 6));
+    g.add(bringIn(g.state, b(1))).add(bringIn(g.state, b(2))).add(reduceOvers(g.state, 1, 'keep'));
+    expect(inningsScores(g.state)[0]).toEqual({ team: uuid(2), runs: 6, balls: 6 }); // the kept target is 7
+    g.remove([g.events.at(-1)!]).add(reduceOvers(g.state, 1, 4)).add(setBowler(g.state, a(1)));
+    out(g); // Beta is all out for 0 in the reduced over
+    expect(inningsScores(g.state)).toEqual([{ team: uuid(2), runs: 3, balls: 6 }, { team: uuid(3), runs: 0, balls: 6 }]);
   });
 
   it('the full overs when only a retired hurt batter was left (AC-143)', () => {

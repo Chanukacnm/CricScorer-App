@@ -1,11 +1,13 @@
 {
   "change": "010-overs-reduction-and-no-result",
-  "phase": "proposal",
+  "phase": "pr",
   "branch": "",
   "size": "bounded",
   "phases": {
     "proposal": {"status":"approved","at":"2026-12-24T19:44:05Z"},
     "spec": {"status":"done","at":"2026-12-24T19:38:36Z"},
-    "tasks": {"status":"done","at":"2026-12-24T19:38:47Z"}
+    "tasks": {"status":"done","at":"2026-12-24T19:38:47Z"},
+    "verify": {"status":"passed","at":"2026-12-31T14:25:44Z","verdict":"PASS"},
+    "pr": {"status":"raised","at":"2026-12-31T14:32:36Z","url":"https://github.com/Chanukacnm/CricScorer-App/pull/20"}
   }
 }

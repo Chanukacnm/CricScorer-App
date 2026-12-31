@@ -13,8 +13,10 @@ export function seedOrder(places: number): number[] {
   return order;
 }
 
-/** Who goes to the next round. Null while there is no result, and after a tie until the scorer chooses. */
-export const goesThrough = (r: MatchResult | null) => (!r ? null : r.kind === 'tie' ? (r.through ?? null) : 'winner' in r ? r.winner : null);
+/** A result without a winner. In a knockout the scorer chooses who goes through. */
+export const isOpen = (r: MatchResult | null) => r?.kind === 'tie' || r?.kind === 'no_result' || r?.kind === 'abandoned';
+/** Who goes to the next round. Null while there is no result, and after an open one until the scorer chooses. */
+export const goesThrough = (r: MatchResult | null) => (!r ? null : 'winner' in r ? r.winner : (r.through ?? null));
 
 export const sameTeams = (p: Place, teamA: string, teamB: string) =>
   'team' in p.a && !!p.b && 'team' in p.b && p.a.team === teamA && p.b.team === teamB;
